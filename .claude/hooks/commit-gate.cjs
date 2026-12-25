@@ -125,12 +125,32 @@ const SESSION_ID_RE = /^[A-Za-z0-9._-]{8,200}$/;
  * `env` is injectable so the tests can exercise the missing and malformed
  * cases without mutating the real process environment.
  */
-function resolveSessionId(env) {
-  const raw = (env || process.env).CLAUDE_CODE_SESSION_ID;
-  if (typeof raw !== 'string') return null;
+function readSessionId(env, key) {
+  const raw = env[key];
+  if (typeof raw !== 'string') return undefined;
   const id = raw.trim();
   if (!SESSION_ID_RE.test(id)) return null;
   return id;
+}
+
+function resolveSessionId(env, payload) {
+  const source = env || process.env;
+  // Claude Code exports CLAUDE_CODE_SESSION_ID. Cursor Cloud Agents export
+  // CURSOR_CONVERSATION_ID to the Shell tool, but the PreToolUse hook process
+  // is sanitized and does not inherit that variable. The hook payload still
+  // carries session_id / conversation_id, and those match the Shell value.
+  // Prefer env ids when present so a malformed env id still fails closed.
+  const claudeId = readSessionId(source, 'CLAUDE_CODE_SESSION_ID');
+  if (claudeId !== undefined) return claudeId;
+  const cursorId = readSessionId(source, 'CURSOR_CONVERSATION_ID');
+  if (cursorId !== undefined) return cursorId;
+  if (payload && typeof payload === 'object') {
+    const payloadSession = readSessionId(payload, 'session_id');
+    if (payloadSession !== undefined) return payloadSession;
+    const payloadConversation = readSessionId(payload, 'conversation_id');
+    if (payloadConversation !== undefined) return payloadConversation;
+  }
+  return null;
 }
 
 /**
@@ -279,7 +299,7 @@ function main() {
   // any earlier would mean a missing env var blocked every Bash call in the
   // session instead of only the gated ones — fail-closed is the contract for
   // the commands this gate guards, not a licence to break the whole tool.
-  const sessionId = resolveSessionId();
+  const sessionId = resolveSessionId(undefined, payload);
   if (sessionId === null) {
     block(
       'The gate could not identify this Claude session.\n\n' +

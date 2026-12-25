@@ -201,6 +201,36 @@ describe('session id resolution', () => {
     expect(resolveSessionId({ CLAUDE_CODE_SESSION_ID: '  abcdefgh  ' })).toBe('abcdefgh');
   });
 
+  it('accepts the Cursor conversation id when Claude Code did not export one', () => {
+    expect(resolveSessionId({ CURSOR_CONVERSATION_ID: 'bc-c3e9d0a1-2345-6789-abcd-ef0123456789' })).toBe(
+      'bc-c3e9d0a1-2345-6789-abcd-ef0123456789'
+    );
+  });
+
+  it('prefers the Claude Code session id when both ids are present', () => {
+    expect(
+      resolveSessionId({
+        CLAUDE_CODE_SESSION_ID: '4d1595ef-8305-4860-ae1d-f98c2c67828c',
+        CURSOR_CONVERSATION_ID: 'bc-c3e9d0a1-2345-6789-abcd-ef0123456789',
+      })
+    ).toBe('4d1595ef-8305-4860-ae1d-f98c2c67828c');
+  });
+
+  it('does not fall through to the Cursor id when the Claude id is present but invalid', () => {
+    expect(
+      resolveSessionId({
+        CLAUDE_CODE_SESSION_ID: 'short',
+        CURSOR_CONVERSATION_ID: 'bc-c3e9d0a1-2345-6789-abcd-ef0123456789',
+      })
+    ).toBeNull();
+  });
+
+  it('uses the hook payload session id when the sanitized hook env has no session vars', () => {
+    expect(
+      resolveSessionId({}, { session_id: 'bc-c3e9d834-72d8-59dd-90a6-3519441af408' })
+    ).toBe('bc-c3e9d834-72d8-59dd-90a6-3519441af408');
+  });
+
   const REJECTED = [
     [{}, 'the variable is absent'],
     [{ CLAUDE_CODE_SESSION_ID: '' }, 'it is empty'],
@@ -315,8 +345,10 @@ describe('the gate as a spawned process', () => {
   /** `sessionId: null` means the variable is absent, not empty. */
   const run = (command, sessionId, input) => {
     const env = { ...process.env };
-    if (sessionId === null) delete env.CLAUDE_CODE_SESSION_ID;
-    else env.CLAUDE_CODE_SESSION_ID = sessionId;
+    if (sessionId === null) {
+      delete env.CLAUDE_CODE_SESSION_ID;
+      delete env.CURSOR_CONVERSATION_ID;
+    } else env.CLAUDE_CODE_SESSION_ID = sessionId;
 
     return spawnSync(process.execPath, [GATE], {
       input: input === undefined ? JSON.stringify(payload(command)) : input,
@@ -387,11 +419,37 @@ describe('the gate as a spawned process', () => {
   });
 
   it('blocks a gated command when the session cannot be identified', () => {
-    // The fail-closed half of the undocumented-env-var risk. If Claude Code
-    // stops exporting CLAUDE_CODE_SESSION_ID, gated commands stop, loudly.
-    const r = run('git commit -m x', null);
+    // The fail-closed half of the undocumented-env-var risk. If neither the
+    // env nor the payload carries a usable id, gated commands stop, loudly.
+    const r = run(
+      'git commit -m x',
+      null,
+      JSON.stringify({ ...payload('git commit -m x'), session_id: 'short' })
+    );
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('could not identify this Claude session');
+  });
+
+  it('allows a Cursor hook payload session id to spend a token written from the Shell conversation id', () => {
+    const id = 'bc-c3e9d834-72d8-59dd-90a6-3519441af408';
+    const p = tokenPath(id);
+    written.add(p);
+    const env = { ...process.env };
+    delete env.CLAUDE_CODE_SESSION_ID;
+    env.CURSOR_CONVERSATION_ID = id;
+    const approved = spawnSync(process.execPath, [APPROVE], { env, encoding: 'utf8' });
+    expect(approved.status).toBe(0);
+
+    const hookEnv = { ...process.env };
+    delete hookEnv.CLAUDE_CODE_SESSION_ID;
+    delete hookEnv.CURSOR_CONVERSATION_ID;
+    const r = spawnSync(process.execPath, [GATE], {
+      input: JSON.stringify({ ...payload('git commit -m x'), session_id: id }),
+      env: hookEnv,
+      encoding: 'utf8',
+    });
+    expect(r.status).toBe(0);
+    expect(fs.existsSync(p)).toBe(false);
   });
 
   it('still allows ungated commands when the session cannot be identified', () => {
@@ -455,8 +513,10 @@ describe('the gate as a spawned process', () => {
 
   const approve = (sessionId) => {
     const env = { ...process.env };
-    if (sessionId === null) delete env.CLAUDE_CODE_SESSION_ID;
-    else env.CLAUDE_CODE_SESSION_ID = sessionId;
+    if (sessionId === null) {
+      delete env.CLAUDE_CODE_SESSION_ID;
+      delete env.CURSOR_CONVERSATION_ID;
+    } else env.CLAUDE_CODE_SESSION_ID = sessionId;
     return spawnSync(process.execPath, [APPROVE], { env, encoding: 'utf8' });
   };
 
