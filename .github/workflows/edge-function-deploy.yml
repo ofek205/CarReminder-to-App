@@ -134,7 +134,11 @@ jobs:
           #                         caller is the signed-in app, so ON costs
           #                         nothing and keeps the gateway in front of
           #                         the function's own check.
-          elif printf '%s\n' ai-proxy send-email admin-impersonate verify-play-purchase verify-apple-purchase | grep -qx "$FN"; then
+          #   apple-revoke          401 "not_authenticated" + auth.getUser, then
+          #                         403 unless the Apple subject belongs to
+          #                         that user. Called from the signed-in
+          #                         delete screen, so Verify JWT stays ON.
+          elif printf '%s\n' ai-proxy send-email admin-impersonate verify-play-purchase verify-apple-purchase apple-revoke | grep -qx "$FN"; then
             NEEDS=on
 
           # Anything else has not been determined. Silence is NOT evidence of

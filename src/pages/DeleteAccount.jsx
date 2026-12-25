@@ -12,6 +12,8 @@ import { SignInWithApple } from '@capacitor-community/apple-sign-in';
 import { reportError } from '@/lib/crashReporter';
 import { resolveReauthMode } from '@/lib/reauthMode';
 import { useFeatureFlag } from '@/lib/featureFlags';
+import { withTimeout } from '@/lib/supabaseQuery';
+import { revokeAppleTokenAfterDelete, userHasAppleIdentity } from '@/lib/appleRevoke';
 
 // Last-resort gate for a user we have no way to actually verify: typing this
 // proves INTENT, not identity. See resolveReauthMode for when it applies.
@@ -188,22 +190,16 @@ export default function DeleteAccount() {
    * must not be surfaced either: "we couldn't revoke your Apple token" means
    * nothing to a person and only frightens them. It is logged instead, so a
    * silently broken revoke shows up as a compliance signal rather than
-   * disappearing.
+   * disappearing. The helper also times out a hung invoke so a missing
+   * deploy cannot leave this screen on the deleting spinner.
    */
-  const revokeAppleToken = async (authorizationCode) => {
-    if (!authorizationCode) {
-      reportError('apple_revoke_missing_code', new Error('no authorizationCode from Apple sheet'));
-      return;
-    }
-    try {
-      const { error: fnErr } = await supabase.functions.invoke('apple-revoke', {
-        body: { authorizationCode },
-      });
-      if (fnErr) reportError('apple_revoke_failed', fnErr);
-    } catch (e) {
-      reportError('apple_revoke_failed', e);
-    }
-  };
+  const revokeAppleToken = (authorizationCode) => revokeAppleTokenAfterDelete({
+    authorizationCode,
+    appleUser: userHasAppleIdentity(user),
+    invoke: (name, opts) => supabase.functions.invoke(name, opts),
+    reportError,
+    withTimeout,
+  });
 
   /** Emails a one-time code. Separate from handleDelete so sending a code
    *  is never a step toward deleting anything by itself. */
@@ -273,7 +269,9 @@ export default function DeleteAccount() {
       // would strip the Apple link even when the delete then fails, and
       // revoking after signOut would have no session left to authorize the
       // edge function. Only meaningful when the account itself is going away.
-      if (mode === 'account' && reauth.appleCode) {
+      // Call even when the code is missing so an Apple deletion without a
+      // code is logged instead of skipped in silence.
+      if (mode === 'account' && (reauth.appleCode || userHasAppleIdentity(user))) {
         await revokeAppleToken(reauth.appleCode);
       }
 

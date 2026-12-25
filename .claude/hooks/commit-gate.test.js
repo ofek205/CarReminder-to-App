@@ -201,6 +201,23 @@ describe('session id resolution', () => {
     expect(resolveSessionId({ CLAUDE_CODE_SESSION_ID: '  abcdefgh  ' })).toBe('abcdefgh');
   });
 
+  it('prefers CLAUDE_CODE_SESSION_ID over a Cursor payload session id', () => {
+    expect(resolveSessionId(
+      { CLAUDE_CODE_SESSION_ID: 'claude-session-id' },
+      { session_id: 'cursor-session-id' },
+    )).toBe('claude-session-id');
+  });
+
+  it('accepts the Cursor hook payload session id when Claude env is absent', () => {
+    expect(resolveSessionId({}, { session_id: 'bc-cbff48f3-d072-5f7a-8cfe-997ea7713d90' }))
+      .toBe('bc-cbff48f3-d072-5f7a-8cfe-997ea7713d90');
+  });
+
+  it('accepts CURSOR_CONVERSATION_ID so approve.cjs can scope a token in this environment', () => {
+    expect(resolveSessionId({ CURSOR_CONVERSATION_ID: 'bc-cbff48f3-d072-5f7a-8cfe-997ea7713d90' }))
+      .toBe('bc-cbff48f3-d072-5f7a-8cfe-997ea7713d90');
+  });
+
   const REJECTED = [
     [{}, 'the variable is absent'],
     [{ CLAUDE_CODE_SESSION_ID: '' }, 'it is empty'],
@@ -315,11 +332,16 @@ describe('the gate as a spawned process', () => {
   /** `sessionId: null` means the variable is absent, not empty. */
   const run = (command, sessionId, input) => {
     const env = { ...process.env };
+    delete env.CURSOR_CONVERSATION_ID;
     if (sessionId === null) delete env.CLAUDE_CODE_SESSION_ID;
     else env.CLAUDE_CODE_SESSION_ID = sessionId;
 
+    const body = input === undefined
+      ? JSON.stringify(sessionId === null ? { ...payload(command), session_id: undefined } : payload(command))
+      : input;
+
     return spawnSync(process.execPath, [GATE], {
-      input: input === undefined ? JSON.stringify(payload(command)) : input,
+      input: body,
       env,
       encoding: 'utf8',
     });
@@ -437,15 +459,31 @@ describe('the gate as a spawned process', () => {
     expect(r.status).toBe(0);
   });
 
-  it('ignores payload.session_id, because approve.cjs cannot see it', () => {
-    // Deliberate, and documented in commit-gate.cjs: the two halves must agree
-    // on the key, and only the environment reaches both. A token for the ENV
-    // session is spendable even though the payload names a different session.
+  it('lets CLAUDE_CODE_SESSION_ID win over payload.session_id', () => {
+    // Claude Code exports the env var to both the hook and approve.cjs.
+    // When it is present it remains the key, even if the payload names
+    // a different session.
     const envId = nextId('envwins');
     put(envId, Date.now());
+    const env = { ...process.env, CLAUDE_CODE_SESSION_ID: envId };
+    delete env.CURSOR_CONVERSATION_ID;
     const r = spawnSync(process.execPath, [GATE], {
       input: JSON.stringify({ ...payload('git commit -m x'), session_id: 'some-other-session-id' }),
-      env: { ...process.env, CLAUDE_CODE_SESSION_ID: envId },
+      env,
+      encoding: 'utf8',
+    });
+    expect(r.status).toBe(0);
+  });
+
+  it('accepts a Cursor payload session id when Claude env is absent', () => {
+    const id = nextId('cursorpayload');
+    put(id, Date.now());
+    const env = { ...process.env };
+    delete env.CLAUDE_CODE_SESSION_ID;
+    delete env.CURSOR_CONVERSATION_ID;
+    const r = spawnSync(process.execPath, [GATE], {
+      input: JSON.stringify({ ...payload('git commit -m x'), session_id: id }),
+      env,
       encoding: 'utf8',
     });
     expect(r.status).toBe(0);
@@ -455,6 +493,7 @@ describe('the gate as a spawned process', () => {
 
   const approve = (sessionId) => {
     const env = { ...process.env };
+    delete env.CURSOR_CONVERSATION_ID;
     if (sessionId === null) delete env.CLAUDE_CODE_SESSION_ID;
     else env.CLAUDE_CODE_SESSION_ID = sessionId;
     return spawnSync(process.execPath, [APPROVE], { env, encoding: 'utf8' });
@@ -503,6 +542,17 @@ describe('the gate as a spawned process', () => {
     const r = approve('../../evil');
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('NO TOKEN WRITTEN');
+  });
+
+  it('approve.cjs can scope a token from CURSOR_CONVERSATION_ID', () => {
+    const id = nextId('cursorapprove');
+    const p = tokenPath(id);
+    written.add(p);
+    const env = { ...process.env, CURSOR_CONVERSATION_ID: id };
+    delete env.CLAUDE_CODE_SESSION_ID;
+    const a = spawnSync(process.execPath, [APPROVE], { env, encoding: 'utf8' });
+    expect(a.status).toBe(0);
+    expect(fs.existsSync(p)).toBe(true);
   });
 });
 
