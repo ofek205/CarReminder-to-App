@@ -9,6 +9,7 @@ import { defaultExclude } from 'vitest/config'
 import path from 'path'
 import { readFileSync } from 'fs'
 import { marketingPrerender } from './scripts/marketing-prerender.mjs'
+import { stripClientProviderSecrets } from './scripts/strip-client-provider-secrets.mjs'
 
 // Read package.json once at build time and inline `version` as a
 // global (`__APP_VERSION__`) so the UI can render "גרסה 2.7.2" in the
@@ -72,6 +73,9 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       react(),
       marketingPrerender(),
+      // Drop VITE_*API_KEY values from the client env object so a
+      // whole-object `import.meta.env` read cannot inline provider keys.
+      stripClientProviderSecrets(),
     ],
     // ── vitest ───────────────────────────────────────────────────────
     //

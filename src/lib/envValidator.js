@@ -16,6 +16,10 @@
  *   - Zero external imports — must be safe to call before bootDiagnostics.
  *   - NEVER print actual secret values. We log presence/absence only.
  *   - Multiple validators can register. Result is the union of failures.
+ *   - Read each `import.meta.env.<KEY>` by name. Assigning the whole
+ *     `import.meta.env` object makes Vite serialize EVERY `VITE_*` value
+ *     into the production bundle, including provider keys that must never
+ *     ship to the browser.
  *
  * To add a new check:
  *   1. Append to REQUIRED_VARS or add a custom check in CUSTOM_CHECKS.
@@ -79,10 +83,6 @@ const CUSTOM_CHECKS = [
     if (env.VITE_DEV_EMAIL || env.VITE_DEV_PASSWORD) {
       console.warn('[envValidator] SECURITY: VITE_DEV_EMAIL / VITE_DEV_PASSWORD are still set. These WILL leak into the production bundle. Remove the VITE_ prefix or delete them entirely — AuthPage no longer reads them.');
     }
-    // Also warn about AI keys with VITE_ prefix.
-    if (env.VITE_GEMINI_API_KEY || env.VITE_GROQ_API_KEY) {
-      console.warn('[envValidator] SECURITY: VITE_GEMINI_API_KEY / VITE_GROQ_API_KEY are set with VITE_ prefix. These WILL leak into the production bundle. Remove the VITE_ prefix — production uses ai-proxy Edge Function secrets.');
-    }
     return null;
   },
 ];
@@ -95,7 +95,17 @@ const CUSTOM_CHECKS = [
  *   — never the actual value. Safe to attach to bug reports.
  */
 export function validateEnv() {
-  const env = (typeof import.meta !== 'undefined' && import.meta.env) || {};
+  // Direct property reads only. Assigning `import.meta.env` to a variable
+  // makes Vite serialize every VITE_* value into the production bundle.
+  const env = {
+    MODE: import.meta.env.MODE,
+    PROD: import.meta.env.PROD,
+    DEV: import.meta.env.DEV,
+    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
+    VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
+    VITE_DEV_EMAIL: import.meta.env.VITE_DEV_EMAIL,
+    VITE_DEV_PASSWORD: import.meta.env.VITE_DEV_PASSWORD,
+  };
   const errors = [];
   const snapshot = {};
 

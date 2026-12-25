@@ -24,7 +24,8 @@
     "postinstall": "node scripts/postinstall.cjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "postbuild": "node ./scripts/build-precache-manifest.cjs",
+    "postbuild": "node ./scripts/build-precache-manifest.cjs && node ./scripts/check-bundle-secrets.mjs",
+    "check:bundle-secrets": "node ./scripts/check-bundle-secrets.mjs",
     "test:marketing": "node scripts/test-marketing.mjs"
   },
   "dependencies": {
