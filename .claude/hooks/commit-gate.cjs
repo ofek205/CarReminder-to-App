@@ -124,13 +124,34 @@ const SESSION_ID_RE = /^[A-Za-z0-9._-]{8,200}$/;
  *
  * `env` is injectable so the tests can exercise the missing and malformed
  * cases without mutating the real process environment.
+ *
+ * Cursor cloud agents do not export CLAUDE_CODE_SESSION_ID into the hook
+ * process. They do put the same conversation id on the PreToolUse payload
+ * (`session_id`) and in the Shell environment (`CURSOR_CONVERSATION_ID`).
+ * approve.cjs never sees the payload, so it reads the env var; the hook
+ * reads the payload. Both must resolve to the same id or the token is
+ * unspendable. CLAUDE_CODE_SESSION_ID still wins when it is present.
  */
-function resolveSessionId(env) {
-  const raw = (env || process.env).CLAUDE_CODE_SESSION_ID;
+function normalizeSessionId(raw) {
   if (typeof raw !== 'string') return null;
   const id = raw.trim();
   if (!SESSION_ID_RE.test(id)) return null;
   return id;
+}
+
+function resolveSessionId(env, payload) {
+  const source = env || process.env;
+  // A present Claude id is authoritative, even when it is malformed: falling
+  // through would hide a broken Claude Code export behind a different key.
+  if (source.CLAUDE_CODE_SESSION_ID !== undefined) {
+    return normalizeSessionId(source.CLAUDE_CODE_SESSION_ID);
+  }
+  return (
+    normalizeSessionId(payload && payload.session_id) ||
+    normalizeSessionId(payload && payload.conversation_id) ||
+    normalizeSessionId(source.CURSOR_CONVERSATION_ID) ||
+    null
+  );
 }
 
 /**
@@ -279,17 +300,17 @@ function main() {
   // any earlier would mean a missing env var blocked every Bash call in the
   // session instead of only the gated ones — fail-closed is the contract for
   // the commands this gate guards, not a licence to break the whole tool.
-  const sessionId = resolveSessionId();
+  const sessionId = resolveSessionId(process.env, payload);
   if (sessionId === null) {
     block(
       'The gate could not identify this Claude session.\n\n' +
-        'CLAUDE_CODE_SESSION_ID is missing or not a plain identifier, so there is\n' +
-        'no way to tell this session\'s approval token from another session\'s. The\n' +
-        'gate will not fall back to a shared token — that sharing is the exact bug\n' +
+        'No usable session id was found in CLAUDE_CODE_SESSION_ID, the hook\n' +
+        'payload session_id, or CURSOR_CONVERSATION_ID, so there is no way to\n' +
+        'tell this session\'s approval token from another session\'s. The gate\n' +
+        'will not fall back to a shared token — that sharing is the exact bug\n' +
         'this scoping removed.\n\n' +
-        'This is a malfunction, not a policy decision. Check whether Claude Code\n' +
-        'still exports CLAUDE_CODE_SESSION_ID (`env | grep CLAUDE_CODE_SESSION_ID`)\n' +
-        'and update resolveSessionId in .claude/hooks/commit-gate.cjs to match.'
+        'This is a malfunction, not a policy decision. Check resolveSessionId\n' +
+        'in .claude/hooks/commit-gate.cjs.'
     );
   }
 
