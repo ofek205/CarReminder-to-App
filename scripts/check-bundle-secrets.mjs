@@ -3,10 +3,10 @@
  * Fail the build if the client bundle contains provider API keys.
  *
  * Vite inlines every `VITE_*` value into the JS it ships. Groq keys start
- * with `gsk_`, Google/Gemini keys start with `AIza`, and the old client
- * env names were `VITE_*_API_KEY`. Any of those in `dist/` means a secret
- * (or a name that would encourage putting one in a VITE_ var) reached
- * the browser.
+ * with `gsk_`, Google/Gemini keys start with `AIza`, Anthropic keys start
+ * with `sk-ant-`, xAI keys start with `xai-`, and the old client env names
+ * were `VITE_*_API_KEY`. Any of those in `dist/` means a secret (or a
+ * name that would encourage putting one in a VITE_ var) reached the browser.
  *
  * Never prints a matched secret. Reports the file, the rule, and the
  * match length only.
@@ -33,6 +33,8 @@ const TEXT_EXT = new Set([
 const RULES = [
   { id: 'groq-key', re: /gsk_[A-Za-z0-9]+/g },
   { id: 'google-api-key', re: /AIza[A-Za-z0-9_-]+/g },
+  { id: 'anthropic-key', re: /sk-ant-[A-Za-z0-9_-]+/g },
+  { id: 'xai-key', re: /xai-[A-Za-z0-9_-]+/g },
   { id: 'vite-api-key-name', re: /\bVITE_[A-Z0-9_]*API_KEY\b/g },
 ];
 
