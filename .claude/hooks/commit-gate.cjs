@@ -125,10 +125,32 @@ const SESSION_ID_RE = /^[A-Za-z0-9._-]{8,200}$/;
  * `env` is injectable so the tests can exercise the missing and malformed
  * cases without mutating the real process environment.
  */
+function hashedCursorSocketId(socket) {
+  if (typeof socket !== 'string' || socket.trim() === '') return null;
+  // The raw socket path contains `/`, which SESSION_ID_RE rejects on purpose.
+  // Hashing keeps the token filename inside tmp and still scopes it to this
+  // agent. Both the hook runner and approve.cjs can see this variable; the
+  // conversation id is stripped from the hook environment.
+  return crypto.createHash('sha256').update(socket.trim(), 'utf8').digest('hex').slice(0, 32);
+}
+
 function resolveSessionId(env) {
-  const raw = (env || process.env).CLAUDE_CODE_SESSION_ID;
-  if (typeof raw !== 'string') return null;
-  const id = raw.trim();
+  const source = env || process.env;
+  // Claude Code exports CLAUDE_CODE_SESSION_ID. Prefer it when present, even
+  // if invalid, so a bad Claude id cannot fall through to a different key.
+  const claude = source.CLAUDE_CODE_SESSION_ID;
+  if (typeof claude === 'string' && claude.trim() !== '') {
+    const id = claude.trim();
+    return SESSION_ID_RE.test(id) ? id : null;
+  }
+  if (claude !== undefined && claude !== null && typeof claude !== 'string') return null;
+  // Cursor's PreToolUse hook does not receive CURSOR_CONVERSATION_ID, but it
+  // does receive CURSOR_AGENT_SOCKET, which approve.cjs can also read.
+  const fromSocket = hashedCursorSocketId(source.CURSOR_AGENT_SOCKET);
+  if (fromSocket) return fromSocket;
+  const cursor = source.CURSOR_CONVERSATION_ID;
+  if (typeof cursor !== 'string') return null;
+  const id = cursor.trim();
   if (!SESSION_ID_RE.test(id)) return null;
   return id;
 }

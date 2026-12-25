@@ -38,6 +38,21 @@ for (const [route, html] of pages) {
 }
 assert.ok(pages.get('/website/vehicle-check').includes('noindex,follow'), 'Vehicle reports must not be indexed');
 
+const robots = await fs.readFile(path.join('dist', 'robots.txt'), 'utf8');
+const productionSitemap = await fs.access(path.join('dist', 'website', 'sitemap.xml')).then(() => true, () => false);
+if (productionSitemap) {
+  assert.ok(robots.includes('Content-Signal: search=yes, ai-input=yes, ai-train=no'), 'production robots.txt must publish Content Signals');
+  const llms = await fs.readFile(path.join('dist', 'llms.txt'), 'utf8');
+  const approved = await fs.readFile(path.join('scripts', 'llms.txt.source'), 'utf8');
+  assert.equal(llms, approved, 'production llms.txt must match the approved source byte for byte');
+} else {
+  assert.equal(robots, 'User-agent: *\nDisallow: /\n', 'preview robots.txt must disallow all crawling');
+  await fs.access(path.join('dist', 'llms.txt')).then(
+    () => { throw new Error('preview builds must not emit llms.txt'); },
+    error => { if (error.code !== 'ENOENT') throw error; },
+  );
+}
+
 const GTAG_URL = 'gtag/js?id=G-6Q6XS6C8B0';
 const rootHtml = await fs.readFile(path.join('dist', 'index.html'), 'utf8');
 assert.equal((rootHtml.match(/<title>/g) || []).length, 1, 'root: one title');

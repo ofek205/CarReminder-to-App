@@ -41,7 +41,7 @@ const sessionId = resolveSessionId();
 if (sessionId === null) {
   process.stderr.write(
     'gatekeeper: NO TOKEN WRITTEN.\n\n' +
-      'CLAUDE_CODE_SESSION_ID is missing or is not a plain identifier, so there is\n' +
+      'no Claude or Cursor session identifier is available, so there is\n' +
       'no session to scope the token to. Writing one anyway would mean writing a\n' +
       'shared token that any concurrent session could spend — the exact bug the\n' +
       'scoping removed — so this refuses instead.\n\n' +
