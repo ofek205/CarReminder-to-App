@@ -201,6 +201,25 @@ describe('session id resolution', () => {
     expect(resolveSessionId({ CLAUDE_CODE_SESSION_ID: '  abcdefgh  ' })).toBe('abcdefgh');
   });
 
+  it('accepts a Cursor conversation id when Claude Code did not export a session', () => {
+    expect(resolveSessionId({ CURSOR_CONVERSATION_ID: 'bc-f2cb905f-6445-5b89-9715-91293c36ad16' })).toBe(
+      'bc-f2cb905f-6445-5b89-9715-91293c36ad16'
+    );
+  });
+
+  it('hashes the Cursor agent socket, which the hook runner can see', () => {
+    const id = resolveSessionId({ CURSOR_AGENT_SOCKET: '/run/cursor/agent.sock' });
+    expect(id).toMatch(/^[a-f0-9]{32}$/);
+    expect(resolveSessionId({ CURSOR_AGENT_SOCKET: '/run/cursor/agent.sock' })).toBe(id);
+  });
+
+  it('does not fall through to Cursor when a Claude session id is present but invalid', () => {
+    expect(resolveSessionId({
+      CLAUDE_CODE_SESSION_ID: '../../etc/passwd',
+      CURSOR_CONVERSATION_ID: 'bc-f2cb905f-6445-5b89-9715-91293c36ad16',
+    })).toBeNull();
+  });
+
   const REJECTED = [
     [{}, 'the variable is absent'],
     [{ CLAUDE_CODE_SESSION_ID: '' }, 'it is empty'],
@@ -315,8 +334,11 @@ describe('the gate as a spawned process', () => {
   /** `sessionId: null` means the variable is absent, not empty. */
   const run = (command, sessionId, input) => {
     const env = { ...process.env };
-    if (sessionId === null) delete env.CLAUDE_CODE_SESSION_ID;
-    else env.CLAUDE_CODE_SESSION_ID = sessionId;
+    if (sessionId === null) {
+      delete env.CLAUDE_CODE_SESSION_ID;
+      delete env.CURSOR_CONVERSATION_ID;
+      delete env.CURSOR_AGENT_SOCKET;
+    } else env.CLAUDE_CODE_SESSION_ID = sessionId;
 
     return spawnSync(process.execPath, [GATE], {
       input: input === undefined ? JSON.stringify(payload(command)) : input,
@@ -455,8 +477,11 @@ describe('the gate as a spawned process', () => {
 
   const approve = (sessionId) => {
     const env = { ...process.env };
-    if (sessionId === null) delete env.CLAUDE_CODE_SESSION_ID;
-    else env.CLAUDE_CODE_SESSION_ID = sessionId;
+    if (sessionId === null) {
+      delete env.CLAUDE_CODE_SESSION_ID;
+      delete env.CURSOR_CONVERSATION_ID;
+      delete env.CURSOR_AGENT_SOCKET;
+    } else env.CLAUDE_CODE_SESSION_ID = sessionId;
     return spawnSync(process.execPath, [APPROVE], { env, encoding: 'utf8' });
   };
 
