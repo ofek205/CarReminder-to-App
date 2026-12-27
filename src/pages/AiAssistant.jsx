@@ -908,7 +908,7 @@ ${selectedVehicle ? `הנתונים המלאים של ${itemWord} מופיעים
             {/* Left avatar. yellow accent */}
             <div className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0"
               style={{ background: C.yellow, boxShadow: '0 4px 16px rgba(255,191,0,0.5), 0 2px 4px rgba(255,191,0,0.3)' }}>
-              <Sparkles className="w-6 h-6" style={{ color: C.primary }} />
+              <Sparkles className="w-6 h-6" style={{ color: C.primaryDark }} />
             </div>
 
             {/* Center title */}

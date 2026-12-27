@@ -192,7 +192,16 @@ const lcp = homeHtml.match(/<img[^>]*hero-land-cruiser\.webp[^>]*>/);
 assert.ok(lcp, 'the first hero image is in the initial HTML');
 assert.ok(!lcp[0].includes('loading="lazy"'), 'the LCP hero image is not lazy');
 assert.ok(lcp[0].includes('loading="eager"'), 'the LCP hero image loads eagerly');
+assert.ok(lcp[0].includes('fetchpriority="high"'), 'the LCP hero image keeps fetchpriority high');
+assert.ok(homeHtml.includes('hero-land-cruiser-390.webp'), 'homepage HTML offers a 390w hero');
+assert.ok(homeHtml.includes('hero-land-cruiser-800.webp'), 'homepage HTML offers an 800w hero');
+assert.ok(homeHtml.includes('rel="preload"') && homeHtml.includes('rubik-hebrew-400-normal-'), 'homepage preloads Hebrew Rubik 400');
+assert.ok(homeHtml.includes('rubik-hebrew-700-normal-'), 'homepage preloads Hebrew Rubik 700');
+assert.ok(homeHtml.includes('data-cr-defer-spa'), 'homepage defers the SPA bundle until after LCP');
+assert.ok(!/<script type="module"[^>]*src="\/assets\/index-/.test(homeHtml), 'homepage does not start the SPA bundle in the first HTML');
 assert.ok(!homeHtml.includes('/marketing/hero-harley.webp'), 'later hero slides are not in the first HTML');
+await fs.access(path.join('dist', 'marketing/hero-land-cruiser-390.webp'));
+await fs.access(path.join('dist', 'marketing/hero-land-cruiser-800.webp'));
 for (const match of homeHtml.matchAll(/srcset="(\/marketing\/cards\/[^"]+\.avif)"/g)) {
   await fs.access(path.join('dist', match[1]));
 }

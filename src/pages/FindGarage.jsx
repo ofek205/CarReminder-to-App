@@ -1029,7 +1029,7 @@ export default function FindGarage() {
             </div>
             <button onClick={() => searchByCity(cityQuery)} disabled={searchingCity || !cityQuery.trim()}
               className="h-9 w-9 rounded-lg flex items-center justify-center shrink-0 disabled:opacity-50 transition-all active:scale-[0.95]"
-              style={{ background: C.yellow, color: C.greenDark }}>
+              style={{ background: C.yellow, color: C.primaryDark }}>
               {searchingCity ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
             </button>
           </div>

@@ -1,21 +1,24 @@
 import React from 'react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import * as VisuallyHidden from '@radix-ui/react-visually-hidden';
-import { Sparkles } from 'lucide-react';
-import { C } from '@/lib/designTokens';
+import { Sparkles, X } from 'lucide-react';
+import ReleaseHighlightList from '@/components/shared/ReleaseHighlightList';
+import { WHATS_NEW_COPY } from '@/lib/releasePopupCopy';
+import { UPDATE_POPUP_FONT, UPDATE_POPUP_THEME as T } from '@/components/shared/updatePopupTheme';
 
 /**
- * ReleaseNotesPopup — renders the admin-published "what's new" announcement.
+ * ReleaseNotesPopup: renders the admin-published "what's new" announcement.
  *
- * Content is fully admin-controlled (title + free-text body, entered in the
- * admin Versions tab and stored in app_config). The body preserves line
- * breaks (whitespace-pre-line) so the admin can write a short bullet list.
+ * Triggering and once-per-user dedup live in useReleaseAnnouncement. This
+ * dialog is presentational. onClose marks the announcement seen.
  *
- * Triggering + once-per-user dedup live in useReleaseAnnouncement; this is a
- * pure presentational dialog. onClose marks the announcement seen.
+ * The four release-wave highlights always appear when the popup opens.
+ * Admin title overrides the default heading. Admin body, when present,
+ * is shown as extra notes under the highlights.
  */
 export default function ReleaseNotesPopup({ open, title, body, onClose }) {
-  const heading = (title && title.trim()) ? title.trim() : 'מה חדש בגרסה';
+  const heading = (title && title.trim()) ? title.trim() : WHATS_NEW_COPY.defaultTitle;
+  const extraNotes = (body && body.trim()) ? body.trim() : '';
 
   if (!body) return null;
 
@@ -23,61 +26,107 @@ export default function ReleaseNotesPopup({ open, title, body, onClose }) {
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose?.(); }}>
       <DialogContent
         dir="rtl"
-        className="max-w-md w-[calc(100vw-32px)] max-h-[90vh] p-0 overflow-y-auto overflow-x-hidden rounded-3xl border-0 shadow-2xl"
-        style={{ boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)' }}
+        className="max-w-md w-[calc(100vw-32px)] max-h-[90vh] p-0 overflow-y-auto overflow-x-hidden rounded-3xl border-0 shadow-2xl [&>button]:hidden"
+        style={{
+          background: T.card,
+          boxShadow: '0 24px 48px -12px rgba(20,38,26,0.22)',
+          fontFamily: UPDATE_POPUP_FONT,
+        }}
       >
         <VisuallyHidden.Root>
           <DialogTitle>{heading}</DialogTitle>
         </VisuallyHidden.Root>
 
-        {/* Hero */}
         <div
           className="relative overflow-hidden"
-          style={{ background: `linear-gradient(165deg, #1C3620 0%, ${C.primary} 45%, #4A8C5C 100%)`, padding: '28px 24px 22px' }}
+          style={{ background: T.softGreen, padding: '20px 20px 18px' }}
         >
-          <div className="absolute pointer-events-none rounded-full"
-            style={{ top: -40, right: -40, width: 140, height: 140, background: 'rgba(255,255,255,0.08)' }} />
-          <div className="absolute pointer-events-none rounded-full"
-            style={{ bottom: -30, left: -30, width: 100, height: 100, background: 'rgba(255,191,0,0.06)' }} />
+          <button
+            type="button"
+            onClick={() => onClose?.()}
+            aria-label={WHATS_NEW_COPY.closeAria}
+            className="absolute top-3 end-3 flex items-center justify-center rounded-xl"
+            style={{
+              width: 44,
+              height: 44,
+              background: T.card,
+              color: T.ink,
+              border: `1px solid ${T.hairline}`,
+            }}
+          >
+            <X className="w-5 h-5" strokeWidth={2.2} />
+          </button>
 
-          <div className="flex justify-center relative z-10">
-            <div className="flex items-center justify-center"
+          <div className="flex justify-center">
+            <div
+              className="flex items-center justify-center"
               style={{
-                width: 56, height: 56, borderRadius: 18,
-                background: 'rgba(255,255,255,0.15)',
-                backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)',
-                border: '1.5px solid rgba(255,255,255,0.2)',
-              }}>
-              <Sparkles className="w-7 h-7 text-white" strokeWidth={2} />
+                width: 56,
+                height: 56,
+                borderRadius: 18,
+                background: T.primary,
+              }}
+            >
+              <Sparkles className="w-7 h-7" color={T.primaryText} strokeWidth={2} />
             </div>
           </div>
 
-          <p className="text-center mt-3 text-[11px] font-bold relative z-10"
-            style={{ letterSpacing: '0.2em', color: 'rgba(255,255,255,0.85)' }}>
-            מה חדש
+          <p
+            className="text-center mt-3 text-[13px] font-bold"
+            style={{ color: T.darkGreen }}
+          >
+            {WHATS_NEW_COPY.eyebrow}
           </p>
-          <h2 className="text-center mt-1.5 text-2xl font-bold text-white leading-tight relative z-10">
+          <h2
+            className="text-center mt-1.5 text-2xl font-bold leading-tight px-12"
+            style={{ color: T.ink }}
+          >
             {heading}
           </h2>
         </div>
 
-        {/* Body — admin free text, line breaks preserved */}
-        <div className="px-6 pt-5 pb-5">
-          <p className="text-[14px] leading-relaxed whitespace-pre-line" style={{ color: '#374151' }}>
-            {body}
+        <div className="px-5 pt-4 pb-5" style={{ background: T.card }}>
+          <p
+            className="text-[15px] leading-relaxed text-center mb-4"
+            style={{ color: T.secondary }}
+          >
+            {WHATS_NEW_COPY.intro}
           </p>
 
+          <ReleaseHighlightList />
+
+          {extraNotes && extraNotes !== WHATS_NEW_COPY.intro && (
+            <div
+              className="mt-4 rounded-2xl px-4 py-3"
+              style={{ background: T.canvas, border: `1px solid ${T.hairline}` }}
+            >
+              <p className="text-[13px] font-bold mb-1" style={{ color: T.darkGreen }}>
+                {WHATS_NEW_COPY.extraNotesLabel}
+              </p>
+              <p
+                className="text-[14px] leading-relaxed whitespace-pre-line"
+                style={{ color: T.ink }}
+              >
+                {extraNotes}
+              </p>
+            </div>
+          )}
+
           <button
+            type="button"
             onClick={() => onClose?.()}
-            className="w-full text-white font-bold transition-all active:translate-y-px"
+            className="w-full font-bold transition-all active:translate-y-px"
             style={{
-              height: 52, borderRadius: 16,
-              background: `linear-gradient(135deg, ${C.primary} 0%, #4A8C5C 100%)`,
-              boxShadow: '0 12px 24px -6px rgba(45,82,51,0.4), 0 4px 8px rgba(45,82,51,0.15)',
-              fontSize: 16, marginTop: 20,
+              height: 52,
+              minHeight: 44,
+              borderRadius: 16,
+              background: T.primary,
+              color: T.primaryText,
+              fontSize: 16,
+              marginTop: 20,
             }}
           >
-            הבנתי 🚗
+            {WHATS_NEW_COPY.cta}
           </button>
         </div>
       </DialogContent>

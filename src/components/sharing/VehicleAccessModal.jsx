@@ -245,7 +245,7 @@ export default function VehicleAccessModal({
                       <button
                         onClick={() => setShowShareDialog(true)}
                         className="text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-all active:scale-95"
-                        style={{ background: C.warnIcon, color: '#fff', boxShadow: '0 2px 6px rgba(245,158,11,0.35)' }}>
+                        style={{ background: C.warnIcon, color: C.text, boxShadow: '0 2px 6px rgba(245,158,11,0.35)' }}>
                         <Plus className="w-3.5 h-3.5" />
                         הזמן עוד משתמש
                       </button>

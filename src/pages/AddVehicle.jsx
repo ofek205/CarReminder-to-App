@@ -1418,7 +1418,7 @@ export default function AddVehicle() {
           </div>
           <div className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
             style={{ background: C.yellow, boxShadow: '0 4px 16px rgba(255,191,0,0.45)' }}>
-            <Plus className="w-5 h-5" style={{ color: T.primary }} />
+            <Plus className="w-5 h-5" style={{ color: C.primaryDark }} />
           </div>
         </div>
         {/* Progress bar inside header */}
@@ -1464,8 +1464,8 @@ export default function AddVehicle() {
               background: !selectedSubcategory ? T.yellowSoft : T.light,
             }}>
             <div className="flex items-center gap-2 mb-3" dir="rtl">
-              <div className="w-6 h-6 rounded-full text-white text-xs flex items-center justify-center font-bold shrink-0 transition-colors"
-                style={{ background: !selectedSubcategory ? T.yellow : T.accent }}>
+              <div className="w-6 h-6 rounded-full text-xs flex items-center justify-center font-bold shrink-0 transition-colors"
+                style={{ background: !selectedSubcategory ? T.yellow : T.accent, color: !selectedSubcategory ? T.primaryDark || C.primaryDark : C.card }}>
                 {selectedSubcategory
                   ? <Check className="h-3 w-3" />
                   : '!'}
@@ -1732,7 +1732,7 @@ export default function AddVehicle() {
             <div className="flex-1">
               <p className="font-semibold text-gray-800 text-sm flex items-center gap-1.5 flex-wrap">
                 📷 סריקת רישיון רכב
-                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: C.yellow, color: C.primary }}>AI</span>
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: C.yellow, color: C.primaryDark }}>AI</span>
                 {!aiScanAllowed && (
                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-gray-200 text-gray-600">
                     כרגע לא זמין
@@ -2329,7 +2329,7 @@ export default function AddVehicle() {
                     <div className="flex gap-3" dir="rtl">
                       <button type="button" onClick={() => setTireQuestion('yes')}
                         className="px-6 py-2.5 rounded-xl text-sm font-bold transition-all"
-                        style={{ background: tireQuestion === 'yes' ? T.yellow : '#fff', color: tireQuestion === 'yes' ? T.primary : C.muted, border: '1.5px solid ' + (tireQuestion === 'yes' ? T.yellow : T.border) }}>
+                        style={{ background: tireQuestion === 'yes' ? T.yellow : '#fff', color: tireQuestion === 'yes' ? C.primaryDark : C.muted, border: '1.5px solid ' + (tireQuestion === 'yes' ? T.yellow : T.border) }}>
                         כן
                       </button>
                       <button type="button" onClick={() => setTireQuestion('no')}

@@ -275,7 +275,7 @@ export default function PostCreateDialog({ open, onClose, domain, vehicles, T })
                 }}>
                 {isAnonymous
                   ? <User className="w-4 h-4 text-white" />
-                  : <DomainIcon className="w-4 h-4" style={{ color: T.primary }} />
+                  : <DomainIcon className="w-4 h-4" style={{ color: C.primaryDark }} />
                 }
               </div>
             </div>

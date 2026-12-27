@@ -70,7 +70,7 @@ function GuestView() {
       <Card className="p-6 text-center rounded-2xl">
         <p className="text-sm font-medium text-gray-500 mb-3">הרשמה חינם כדי להגדיר תזכורות</p>
         <Button onClick={() => window.location.href = '/Auth'}
-          className="rounded-2xl font-bold" style={{ background: C.yellow, color: C.primary }}>
+          className="rounded-2xl font-bold" style={{ background: C.yellow, color: C.primaryDark }}>
           הרשמה
         </Button>
       </Card>
