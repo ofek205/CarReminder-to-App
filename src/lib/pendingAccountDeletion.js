@@ -24,7 +24,7 @@ export function readPendingAccountDeletion(userId) {
   return memory.get(key) || null;
 }
 
-export function writePendingAccountDeletion(userId, value = { applePending: false }) {
+export function writePendingAccountDeletion(userId, value = {}) {
   if (!userId) return;
   const key = PREFIX + userId;
   memory.set(key, value);

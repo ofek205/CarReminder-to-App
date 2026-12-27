@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { supabase, isImpersonating } from '@/lib/supabase';
 import {
   AUTH_DELETE_FAILED_MESSAGE,
   clearPendingAccountDeletion,
@@ -23,6 +23,7 @@ import { useFeatureFlag } from '@/lib/featureFlags';
 // Last-resort gate for a user we have no way to actually verify: typing this
 // proves INTENT, not identity. See resolveReauthMode for when it applies.
 const CONFIRM_WORD = 'מחק';
+const IMPERSONATION_BLOCKED_MESSAGE = 'אי אפשר למחוק חשבון או נתונים בזמן צפייה כמשתמש אחר. צא ממצב הצפייה כדי להמשיך.';
 
 /**
  * Did the user dismiss the Apple sheet, or did the sheet fail?
@@ -108,6 +109,17 @@ export default function DeleteAccount() {
     }
   }, [user?.id]);
 
+  // Block before rendering any re-authentication or deletion controls.
+  if (isImpersonating()) {
+    return (
+      <div dir="rtl" className="max-w-md mx-auto py-16 px-4 text-center">
+        <AlertTriangle className="w-12 h-12 mx-auto mb-4" style={{ color: C.warn }} />
+        <h1 className="text-xl font-bold mb-2">המחיקה חסומה במצב צפייה</h1>
+        <p role="alert" className="text-sm mb-6" style={{ color: C.gray500 }}>{IMPERSONATION_BLOCKED_MESSAGE}</p>
+      </div>
+    );
+  }
+
   // Not logged in
   if (!isAuthenticated || isGuest) {
     return (
@@ -133,6 +145,7 @@ export default function DeleteAccount() {
    * Apple sheet) — the caller stays silent rather than showing red text.
    */
   const runReauth = async () => {
+    if (isImpersonating()) return { ok: false, message: IMPERSONATION_BLOCKED_MESSAGE };
     if (reauthMode === 'password') {
       if (!confirmPassword) return { ok: false, message: 'יש להזין את הסיסמה כדי להמשיך' };
       const { error: reauthError } = await supabase.auth.signInWithPassword({
@@ -230,6 +243,10 @@ export default function DeleteAccount() {
   /** Emails a one-time code. Separate from handleDelete so sending a code
    *  is never a step toward deleting anything by itself. */
   const sendOtp = async () => {
+    if (isImpersonating()) {
+      setError(IMPERSONATION_BLOCKED_MESSAGE);
+      return;
+    }
     setError('');
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       setError('אין חיבור לאינטרנט. שליחת הקוד דורשת חיבור.');
@@ -294,6 +311,10 @@ export default function DeleteAccount() {
   };
 
   async function runDelete() {
+    if (isImpersonating()) {
+      setError(IMPERSONATION_BLOCKED_MESSAGE);
+      return;
+    }
     setError('');
     setOwnershipBlocked(false);
 

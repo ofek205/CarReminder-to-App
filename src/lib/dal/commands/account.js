@@ -43,7 +43,10 @@ defineCommand('account.deleteMine', {
   table: 'accounts',
   kind: 'rpc',
   returnsEnvelope: true,
-  run: ({ mode }) => supabase.rpc('delete_my_account', { mode }),
+  run: ({ mode }) => {
+    if (isImpersonating()) return { data: null, error: new Error('impersonation_not_allowed') };
+    return supabase.rpc('delete_my_account', { mode });
+  },
 });
 
 // Final step of 'account' deletion. The Edge Function derives the user from

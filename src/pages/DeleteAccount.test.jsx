@@ -312,12 +312,43 @@ describe('DeleteAccount', () => {
     clearPendingAccountDeletion(h.user.id);
   });
 
-  it('refuses to delete the auth user during admin impersonation', async () => {
+  it('blocks account deletion before reauth during admin impersonation', async () => {
     h.impersonating = true;
-    await start('account');
+    mount();
+    expect(text(tree)).toContain('אי אפשר למחוק חשבון או נתונים בזמן צפייה כמשתמש אחר');
+    expect(walk(tree).some((n) => n.type === 'button')).toBe(false);
+    expect(h.calls).not.toContain('delete_my_account:account');
     expect(h.calls).not.toContain('delete-account');
     expect(h.calls).not.toContain('signOut');
-    expect(text(tree)).toContain(AUTH_DELETE_FAILED_MESSAGE);
-    clearPendingAccountDeletion(h.user.id);
+    expect(h.calls).toEqual([]);
+  });
+
+  it('blocks deletion if impersonation starts on the confirmation screen', async () => {
+    await click('מחק את החשבון לצמיתות');
+    const input = walk(tree).find((n) => n.type === 'input' && n.props.type === 'password');
+    input.props.onChange({ target: { value: 'secret' } });
+    render();
+    const button = walk(tree).find((n) => n.type === 'button' && text(n).includes('מחק חשבון לצמיתות'));
+    h.impersonating = true;
+    await button.props.onClick();
+    render();
+    expect(h.calls).not.toContain('delete_my_account:account');
+    expect(h.calls).not.toContain('delete-account');
+    expect(h.calls).not.toContain('signOut');
+    expect(h.calls).toEqual([]);
+  });
+
+  it('refuses both deletion commands in the DAL during admin impersonation', async () => {
+    const { dal } = await import('@/lib/dal');
+    h.impersonating = true;
+    for (const [command, payload] of [
+      ['account.deleteMine', { mode: 'account' }],
+      ['account.deleteMine', { mode: 'data' }],
+      ['account.deleteAuthUser', {}],
+    ]) {
+      const result = await dal.run(command, payload);
+      expect(result.error?.message).toBe('impersonation_not_allowed');
+    }
+    expect(h.calls).toEqual([]);
   });
 });

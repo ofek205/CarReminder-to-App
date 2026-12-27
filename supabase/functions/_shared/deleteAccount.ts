@@ -20,6 +20,21 @@ export function isUserNotFound(error: unknown): boolean {
   return e.code === 'user_not_found' || e.status === 404;
 }
 
+// Only used to deny access, after the Auth server has verified this token.
+function isImpersonationToken(authHeader: string): boolean {
+  try {
+    const token = authHeader.replace(/^Bearer\s+/i, '');
+    const part = token.split('.')[1];
+    if (!part) return false;
+    const base64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded));
+    return payload?.impersonated_by != null && payload.impersonated_by !== '';
+  } catch {
+    return false;
+  }
+}
+
 export async function handleDeleteAccount(req: Request, deps: DeleteAccountDeps): Promise<Response> {
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
@@ -46,6 +61,10 @@ export async function handleDeleteAccount(req: Request, deps: DeleteAccountDeps)
         return json({ error: 'not_authenticated', reason: 'user_not_found' }, 401);
       }
       return json({ error: 'not_authenticated' }, 401);
+    }
+
+    if (isImpersonationToken(authHeader)) {
+      return json({ error: 'impersonation_not_allowed' }, 403);
     }
 
     const admin = deps.createAdmin();

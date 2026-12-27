@@ -23,8 +23,8 @@ beforeEach(() => {
   reports = [];
 });
 
-function call(method = 'POST', auth = true) {
-  const headers: Record<string, string> = auth ? { Authorization: 'Bearer token' } : {};
+function call(method = 'POST', auth = true, token = 'token') {
+  const headers: Record<string, string> = auth ? { Authorization: 'Bearer ' + token } : {};
   const req = new Request('https://example.test/delete-account', {
     method,
     headers,
@@ -145,5 +145,12 @@ describe('delete-account edge function', () => {
     cleanupError = { message: 'cleanup failed' };
     expect((await call()).status).toBe(200);
     expect(reports).toContain('tombstone_cleanup_failed');
+  });
+  it('rejects impersonation tokens without deleting anything', async () => {
+    const payload = Buffer.from(JSON.stringify({ sub: UID, impersonated_by: 'admin-id' })).toString('base64url');
+    const res = await call('POST', true, 'header.' + payload + '.signature');
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'impersonation_not_allowed' });
+    expect(calls).toEqual([]);
   });
 });

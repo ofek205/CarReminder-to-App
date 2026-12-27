@@ -15,6 +15,13 @@ function fn(name) {
 }
 
 describe('delete-account tombstone migration', () => {
+  it('rejects impersonated deletion before validating or deleting', () => {
+    const d = fn('delete_my_account');
+    const guard = d.indexOf("auth.jwt() ->> 'impersonated_by'");
+    expect(guard).toBeGreaterThan(d.indexOf("raise exception 'not_authenticated'"));
+    expect(guard).toBeLessThan(d.indexOf('if mode not in'));
+  });
+
   it('creates a private tombstone table', () => {
     expect(sql).toMatch(/create table if not exists public\.deleted_auth_users/i);
     expect(sql).toMatch(/alter table public\.deleted_auth_users enable row level security/i);

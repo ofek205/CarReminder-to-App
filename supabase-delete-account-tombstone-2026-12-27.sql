@@ -73,6 +73,11 @@ begin
     raise exception 'not_authenticated';
   end if;
 
+  -- An admin viewing the app as this user must not delete the user's data.
+  if coalesce(auth.jwt() ->> 'impersonated_by', '') <> '' then
+    raise exception 'impersonation_not_allowed';
+  end if;
+
   if mode not in ('data', 'account') then
     raise exception 'invalid_mode: must be "data" or "account"';
   end if;
