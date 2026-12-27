@@ -2,11 +2,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { guides, testReminderFaq } from './marketingContent';
 import { faqJsonLd, guideJsonLd } from './marketingSchema';
 import {
+  consumeTestCheckPendingSubmit,
   daysUntil,
   formatHebrewDate,
   lookupTestValidity,
   normalizePlateDigits,
   presentTestValidity,
+  readTestCheckHydrationDraft,
+  sanitizeTestCheckDraft,
   trackTestCheckSubmit,
   validityPhrase,
 } from './testValidityCheck';
@@ -223,6 +226,34 @@ describe('trackTestCheckSubmit', () => {
       location: { pathname: '/website' },
     };
     expect(() => trackTestCheckSubmit('found')).not.toThrow();
+  });
+});
+
+describe('pre-hydration plate handoff', () => {
+  it('keeps digits, dashes, and spaces, and drops everything else', () => {
+    expect(sanitizeTestCheckDraft('12-345 67')).toBe('12-345 67');
+    expect(sanitizeTestCheckDraft('12ab34567!')).toBe('1234567');
+    expect(sanitizeTestCheckDraft('1234567890123')).toBe('123456789012');
+  });
+
+  it('reads the draft saved before hydration, then the live input', () => {
+    expect(readTestCheckHydrationDraft(
+      { __crTestCheckDraft: '799-8232' },
+      { getElementById: () => ({ value: '0000000' }) },
+    )).toBe('799-8232');
+    expect(readTestCheckHydrationDraft(
+      {},
+      { getElementById: id => (id === 'cm-test-plate' ? { value: '7998232' } : null) },
+    )).toBe('7998232');
+    expect(readTestCheckHydrationDraft({}, { getElementById: () => null })).toBe('');
+  });
+
+  it('consumes a pending submit once', () => {
+    const win = { __crTestCheckPending: true };
+    expect(consumeTestCheckPendingSubmit(win)).toBe(true);
+    expect(win.__crTestCheckPending).toBe(false);
+    expect(consumeTestCheckPendingSubmit(win)).toBe(false);
+    expect(consumeTestCheckPendingSubmit({})).toBe(false);
   });
 });
 

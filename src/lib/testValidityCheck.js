@@ -145,6 +145,29 @@ export async function lookupTestValidity(plateDigits, { fetchImpl = fetch, today
   }
 }
 
+export function sanitizeTestCheckDraft(value) {
+  return String(value ?? '').replace(/[^\d\- ]/g, '').slice(0, 12);
+}
+
+export function readTestCheckHydrationDraft(win, doc) {
+  const scope = win === undefined ? (typeof window === 'undefined' ? null : window) : win;
+  const documentRef = doc === undefined ? (typeof document === 'undefined' ? null : document) : doc;
+  if (scope && typeof scope.__crTestCheckDraft === 'string' && scope.__crTestCheckDraft) {
+    return sanitizeTestCheckDraft(scope.__crTestCheckDraft);
+  }
+  const input = documentRef && typeof documentRef.getElementById === 'function'
+    ? documentRef.getElementById('cm-test-plate')
+    : null;
+  return sanitizeTestCheckDraft(input && input.value);
+}
+
+export function consumeTestCheckPendingSubmit(win) {
+  const scope = win === undefined ? (typeof window === 'undefined' ? null : window) : win;
+  if (!scope || !scope.__crTestCheckPending) return false;
+  scope.__crTestCheckPending = false;
+  return true;
+}
+
 export function trackTestCheckSubmit(resultStatus) {
   try {
     if (typeof window === 'undefined' || typeof window.gtag !== 'function') return;

@@ -1,11 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import MarketingJsonLd from '@/components/MarketingJsonLd';
 import { faqJsonLd } from '@/lib/marketingSchema';
 import { appStoreUrl, googlePlayUrl } from '@/lib/storeLinks';
 import {
+  consumeTestCheckPendingSubmit,
   lookupTestValidity,
   normalizePlateDigits,
   presentTestValidity,
+  readTestCheckHydrationDraft,
+  sanitizeTestCheckDraft,
   trackTestCheckSubmit,
 } from '@/lib/testValidityCheck';
 
@@ -90,10 +93,11 @@ export default function MarketingTestValidityCheck({ faq = [] }) {
     setStatus('idle');
   }
 
-  async function onSubmit(event) {
-    event.preventDefault();
+  async function runCheck(rawPlate) {
     if (pendingRef.current) return;
-    const validation = normalizePlateDigits(plate);
+    const typed = sanitizeTestCheckDraft(rawPlate);
+    setPlate(typed);
+    const validation = normalizePlateDigits(typed);
     if (!validation.ok) {
       stopRequest();
       requestRef.current += 1;
@@ -136,6 +140,19 @@ export default function MarketingTestValidityCheck({ faq = [] }) {
     }
   }
 
+  async function onSubmit(event) {
+    event.preventDefault();
+    await runCheck(plate);
+  }
+
+  // The prerendered input is live before React hydrates. Restore whatever the
+  // visitor typed, and if they already submitted, run that check now.
+  useLayoutEffect(() => {
+    const draft = readTestCheckHydrationDraft();
+    if (draft) setPlate(draft);
+    if (consumeTestCheckPendingSubmit()) runCheck(draft);
+  }, []);
+
   return <>
     {faq.length > 0 && <MarketingJsonLd data={faqJsonLd(faq)} />}
     <section className="cm-test-check" aria-labelledby="cm-test-check-heading">
@@ -154,7 +171,7 @@ export default function MarketingTestValidityCheck({ faq = [] }) {
               autoComplete="off"
               spellCheck={false}
               value={plate}
-              onChange={event => resetForEdit(event.target.value.replace(/[^\d\- ]/g, '').slice(0, 12))}
+              onChange={event => resetForEdit(sanitizeTestCheckDraft(event.target.value))}
               placeholder="7 או 8 ספרות"
               aria-invalid={error ? 'true' : 'false'}
               aria-describedby={`cm-test-plate-hint${error ? ' cm-test-plate-error' : ''}`}
