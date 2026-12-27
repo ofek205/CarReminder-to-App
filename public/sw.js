@@ -112,6 +112,15 @@ async function fillPrecacheFromManifest() {
   }
 }
 
+// One fill per worker lifetime. Fetch events resume it if the worker was
+// killed mid-fill; already-cached URLs are skipped.
+let precacheFillStarted = false;
+function startPrecacheFill() {
+  if (precacheFillStarted) return;
+  precacheFillStarted = true;
+  fillPrecacheFromManifest().catch(() => { precacheFillStarted = false; });
+}
+
 async function precacheMatchedShell() {
   // `cache: 'reload'` bypasses the HTTP cache so we parse what is actually
   // deployed, not a copy the browser is still holding.
@@ -140,13 +149,19 @@ self.addEventListener('install', (event) => {
 
 // ── Activate: purge stale cache versions ────────────────────────────────────
 self.addEventListener('activate', (event) => {
+  // waitUntil must finish before the worker becomes "activated". Fetch and
+  // navigation events are queued until then. fillPrecacheFromManifest() walks
+  // ~280 files sequentially and, on a real network, takes 15–25s. Putting
+  // that walk inside waitUntil made the second load of /vehicle-check (and
+  // every other route) hang until the walk finished. Diagnosed 2026-12-25
+  // from a staging preview: NAV2 waited 29s, and the wait ended in the same
+  // moment the worker left "activating" with a full cache. Claim first,
+  // then fill in the background without holding activation open.
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter(k => !k.startsWith(CACHE_VERSION)).map(k => caches.delete(k)))
     ).then(() => self.clients.claim())
-      // Background top-up. Pages are already claimed, so this delays
-      // nothing the user is waiting on.
-      .then(() => fillPrecacheFromManifest())
+      .then(() => { startPrecacheFill(); })
   );
 });
 
@@ -238,6 +253,10 @@ self.addEventListener('fetch', (event) => {
 
   // Don't touch chrome-extension:// and other non-http schemes
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+  // Resume a fill that activate started, or that a killed worker left
+  // unfinished. Does not delay this request.
+  startPrecacheFill();
 
   // Never cache auth/data calls — stale user data is worse than an error
   if (isApiRequest(url)) return; // let the browser handle it normally
