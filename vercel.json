@@ -145,6 +145,14 @@
       "destination": "/website/guides/vessel-records/index.html"
     },
     {
+      "source": "/website/guides/periodic-service",
+      "destination": "/website/guides/periodic-service/index.html"
+    },
+    {
+      "source": "/website/guides/periodic-service/",
+      "destination": "/website/guides/periodic-service/index.html"
+    },
+    {
       "source": "/website/accessibility",
       "destination": "/website/accessibility/index.html"
     },

@@ -99,6 +99,18 @@ describe('marketing JSON-LD', () => {
     expect(faqJsonLd([['q', 'a']]).mainEntity[0].acceptedAnswer.text).toBe('a');
   });
 
+  it('keeps guide Article schema unchanged when a guide also has FAQ pairs', () => {
+    const withFaq = guides.find(guide => guide.faq?.length);
+    expect(withFaq, 'at least one guide carries faq so the template path is covered').toBeTruthy();
+    expect(guideJsonLd(withFaq)['@graph'].map(node => node['@type'])).toEqual(['BreadcrumbList', 'Article']);
+    const faq = faqJsonLd(withFaq.faq);
+    expect(faq['@type']).toBe('FAQPage');
+    expect(faq.mainEntity).toHaveLength(withFaq.faq.length);
+    for (const guide of guides.filter(item => !item.faq?.length)) {
+      expect(guideJsonLd(guide)['@graph'].map(node => node['@type'])).toEqual(['BreadcrumbList', 'Article']);
+    }
+  });
+
   it('describes the organisation with only what the repo can vouch for', () => {
     const org = organizationJsonLd();
     expect(org.logo).toMatch(/^https:\/\//);
