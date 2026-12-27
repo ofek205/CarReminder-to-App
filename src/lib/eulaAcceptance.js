@@ -212,7 +212,12 @@ export async function persistEulaAcceptance(userId, stash = currentPendingPayloa
   if (!userId) return { ok: false, error: new Error('missing user id') };
   try {
     const rows = buildEulaRows(userId, stash);
-    const { error } = await dal.run('telemetry.eulaAccept', { rows });
+    // dal.run has no timeout of its own. A stalled insert would otherwise
+    // leave EulaConsentGate on the checking spinner with no retry path.
+    const { error } = await withTimeout(
+      dal.run('telemetry.eulaAccept', { rows }),
+      'eula_acceptances_write',
+    );
     if (error && error.code !== '23505') {
       return { ok: false, error };
     }
@@ -250,11 +255,11 @@ export async function resolveEulaGate(userId, createdAt) {
   const pending = readPendingEula();
 
   // Pre-cutoff (or unknown created_at): never show the blocking screen.
-  // Persist a matching stash if one exists, then allow even if the write
-  // fails — grandfathered users must not be trapped on retry/prompt.
+  // A leftover stash is persisted in the background so a stalled write
+  // cannot pin an existing user on the checking spinner.
   if (!isAccountSubjectToEulaGate(createdAt)) {
     if (pendingMatchesCurrent(pending)) {
-      await persistEulaAcceptance(userId, pending);
+      persistEulaAcceptance(userId, pending).catch(() => {});
     }
     clearPendingEula();
     markEulaAllowed(userId);
@@ -283,9 +288,10 @@ export async function resolveEulaGate(userId, createdAt) {
       markEulaAllowed(userId);
       return { decision: EULA_GATE_ALLOW };
     }
-    // Could not record the pre-auth tick. Ask again rather than letting
-    // the user into the app with no audit row.
-    return { decision: EULA_GATE_PROMPT, error: written.error };
+    // Could not record the pre-auth tick (including a write timeout).
+    // Surface retry + sign-out rather than leaving the checking spinner up
+    // or letting the user into the app with no audit row.
+    return { decision: EULA_GATE_RETRY, error: written.error };
   }
 
   return { decision: EULA_GATE_PROMPT };

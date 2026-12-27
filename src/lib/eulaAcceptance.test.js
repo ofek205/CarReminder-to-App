@@ -13,10 +13,12 @@ import {
   isAccountSubjectToEulaGate,
   decideEulaGate,
   resolveEulaGate,
+  persistEulaAcceptance,
   stashPendingEula,
   readPendingEula,
   clearPendingEula,
   clearEulaAllowCache,
+  isEulaAllowedCached,
 } from './eulaAcceptance';
 
 vi.mock('@/lib/supabase', () => ({
@@ -29,9 +31,7 @@ vi.mock('@/lib/dal', () => ({
   dal: { run: vi.fn() },
 }));
 
-vi.mock('@/lib/supabaseQuery', () => ({
-  withTimeout: (query) => query,
-}));
+vi.mock('@/lib/supabaseQuery', async (importOriginal) => importOriginal());
 
 import { supabase } from '@/lib/supabase';
 import { dal } from '@/lib/dal';
@@ -229,6 +229,16 @@ describe('resolveEulaGate', () => {
     expect(dal.run).toHaveBeenCalled();
   });
 
+  it('lets a pre-cutoff user in immediately even if the leftover stash write never resolves', async () => {
+    stashPendingEula(pendingCurrent);
+    dal.run.mockReturnValue(new Promise(() => {}));
+    const started = Date.now();
+    const result = await resolveEulaGate('user-1', BEFORE_CUTOFF);
+    expect(Date.now() - started).toBeLessThan(200);
+    expect(result.decision).toBe(EULA_GATE_ALLOW);
+    expect(isEulaAllowedCached('user-1')).toBe(true);
+  });
+
   it('allows a new user created at/after the cutoff who already accepted, without writing', async () => {
     mockSelect({ data: currentRows, error: null });
     const result = await resolveEulaGate('user-1', AFTER_CUTOFF);
@@ -264,5 +274,38 @@ describe('resolveEulaGate', () => {
     dal.run.mockResolvedValue({ data: null, error: { code: '23505', message: 'duplicate' } });
     const result = await resolveEulaGate('user-1', AFTER_CUTOFF);
     expect(result.decision).toBe(EULA_GATE_ALLOW);
+  });
+
+  it('returns retry when a post-cutoff stash persist times out', async () => {
+    vi.useFakeTimers();
+    mockSelect({ data: [], error: null });
+    stashPendingEula(pendingCurrent);
+    dal.run.mockReturnValue(new Promise(() => {}));
+    const pending = resolveEulaGate('user-1', AFTER_CUTOFF);
+    await vi.advanceTimersByTimeAsync(8000);
+    const result = await pending;
+    expect(result.decision).toBe(EULA_GATE_RETRY);
+    expect(result.error?.message).toMatch(/timeout/);
+    vi.useRealTimers();
+  });
+});
+
+describe('persistEulaAcceptance', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('resolves as an error when the write times out', async () => {
+    vi.useFakeTimers();
+    dal.run.mockReturnValue(new Promise(() => {}));
+    const pending = persistEulaAcceptance('user-1', pendingCurrent);
+    await vi.advanceTimersByTimeAsync(8000);
+    const result = await pending;
+    expect(result.ok).toBe(false);
+    expect(result.error?.message).toMatch(/timeout/);
   });
 });

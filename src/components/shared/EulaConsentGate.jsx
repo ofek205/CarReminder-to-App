@@ -66,7 +66,9 @@ export default function EulaConsentGate({ children }) {
     }
     if (result.decision === EULA_GATE_RETRY) {
       setPhase('retry');
-      setError('לא הצלחנו לבדוק את אישור התנאים. בדוק/י את החיבור ונסה/י שוב');
+      setError(result.error
+        ? 'לא הצלחנו לשמור את אישור התנאים. בדוק/י את החיבור ונסה/י שוב'
+        : 'לא הצלחנו לבדוק את אישור התנאים. בדוק/י את החיבור ונסה/י שוב');
       return;
     }
     setPhase('prompt');
@@ -134,7 +136,8 @@ export default function EulaConsentGate({ children }) {
     const written = await persistEulaAcceptance(user.id, currentPendingPayload());
     setSaving(false);
     if (!written.ok) {
-      setError('לא הצלחנו לשמור את האישור. נסה/י שוב');
+      setPhase('retry');
+      setError('לא הצלחנו לשמור את האישור. בדוק/י את החיבור ונסה/י שוב');
       return;
     }
     clearPendingEula();
@@ -161,7 +164,11 @@ export default function EulaConsentGate({ children }) {
 
   if (isLoading || phase === 'idle' || phase === 'checking') {
     return (
-      <div className="min-h-screen flex items-center justify-center" dir="rtl" style={{ background: C.bg }}>
+      <div className="min-h-screen flex items-center justify-center" dir="rtl" style={{
+        background: C.bg,
+        paddingTop: 'env(safe-area-inset-top)',
+        paddingBottom: 'env(safe-area-inset-bottom)',
+      }}>
         <div className="flex flex-col items-center gap-4">
           <div className="w-16 h-16 rounded-2xl overflow-hidden">
             <img src={logo} alt="" className="w-full h-full object-contain" />
@@ -176,7 +183,11 @@ export default function EulaConsentGate({ children }) {
 
   if (phase === 'retry') {
     return (
-      <div className="min-h-screen flex items-center justify-center px-5" dir="rtl" style={{ background: C.bg }}>
+      <div className="min-h-screen flex items-center justify-center px-5" dir="rtl" style={{
+        background: C.bg,
+        paddingTop: 'env(safe-area-inset-top)',
+        paddingBottom: 'env(safe-area-inset-bottom)',
+      }}>
         <div className="w-full max-w-md text-center">
           <p className="text-sm font-semibold mb-4" style={{ color: C.text }}>{error}</p>
           <button type="button" onClick={runCheck}
@@ -213,7 +224,12 @@ export default function EulaConsentGate({ children }) {
 function ConsentScreen({ termsAccepted, setTermsAccepted, error, saving, onAccept, onDecline }) {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center px-5" dir="rtl"
-      style={{ background: C.bg, fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+      style={{
+        background: C.bg,
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        paddingTop: 'env(safe-area-inset-top)',
+        paddingBottom: 'env(safe-area-inset-bottom)',
+      }}>
       <div className="w-full max-w-md">
         <div className="flex flex-col items-center mb-6">
           <div className="w-16 h-16 rounded-2xl overflow-hidden mb-4"
@@ -229,29 +245,31 @@ function ConsentScreen({ termsAccepted, setTermsAccepted, error, saving, onAccep
           </p>
         </div>
 
-        <label className="flex items-start gap-2 cursor-pointer select-none px-1 mb-4"
-          style={{ color: C.text }}>
-          <input
-            type="checkbox"
-            checked={termsAccepted}
-            onChange={(e) => setTermsAccepted(e.target.checked)}
-            className="w-4 h-4 rounded cursor-pointer mt-0.5 flex-shrink-0"
-            style={{ accentColor: AUTH_GREEN }}
-            aria-describedby="eula-gate-help"
-          />
-          <span id="eula-gate-help" className="text-xs leading-relaxed font-medium">
-            קראתי ואני מאשר/ת את{' '}
+        <div className="px-1 mb-4" style={{ color: C.text }}>
+          <label className="flex items-start gap-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={termsAccepted}
+              onChange={(e) => setTermsAccepted(e.target.checked)}
+              className="w-4 h-4 rounded cursor-pointer mt-0.5 flex-shrink-0"
+              style={{ accentColor: AUTH_GREEN }}
+              aria-describedby="eula-gate-help"
+            />
+            <span id="eula-gate-help" className="text-xs leading-relaxed font-medium">
+              קראתי ואני מאשר/ת את תנאי השימוש ואת מדיניות הפרטיות
+            </span>
+          </label>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 ms-6 text-xs font-bold">
             <Link to={createPageUrl('TermsOfService')} target="_blank" rel="noopener noreferrer"
-              className="font-bold underline" style={{ color: AUTH_GREEN }}>
+              className="underline" style={{ color: AUTH_GREEN }}>
               תנאי השימוש
             </Link>
-            {' '}ואת{' '}
             <Link to={createPageUrl('PrivacyPolicy')} target="_blank" rel="noopener noreferrer"
-              className="font-bold underline" style={{ color: AUTH_GREEN }}>
+              className="underline" style={{ color: AUTH_GREEN }}>
               מדיניות הפרטיות
             </Link>
-          </span>
-        </label>
+          </div>
+        </div>
 
         {error && (
           <div className="flex items-start gap-2.5 rounded-2xl px-4 py-3 text-sm font-semibold mb-3"
