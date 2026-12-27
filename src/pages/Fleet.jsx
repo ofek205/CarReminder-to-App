@@ -44,16 +44,11 @@ import {
   AnimatedCount,
 } from '@/components/business/system';
 import { C } from '@/lib/designTokens';
+import { daysUntil } from '@/components/shared/ReminderEngine';
 
 const PAGE_SIZE = 25;
 
 // ---------- helpers ----------------------------------------------------
-
-function daysUntil(dateStr) {
-  if (!dateStr) return null;
-  const diff = new Date(dateStr) - new Date();
-  return Math.ceil(diff / (1000 * 60 * 60 * 24));
-}
 
 // Status returns the row's domain accent (matches Card accent palette)
 // plus a self-contained chip style so the row can render a status pill
