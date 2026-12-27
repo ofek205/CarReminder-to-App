@@ -272,7 +272,7 @@ function VehicleCard({ vehicle, isDemo, isGuestVehicle }) {
   const needsAction = (testDays !== null && testDays <= 60) || (insDays !== null && insDays <= 60);
 
   const statusBadge = needsAction
-    ? { label: 'תחזוקה נדרשת', bg: T.yellow, color: T.primary }
+    ? { label: 'תחזוקה נדרשת', bg: T.yellow, color: C.primaryDark }
     : { label: 'תקין', bg: T.successBg, color: T.success };
 
   const name = vehicle.nickname || [vehicle.manufacturer, vehicle.model].filter(Boolean).join(' ') || (isVessel ? 'כלי שייט' : 'רכב');
@@ -320,7 +320,7 @@ function VehicleCard({ vehicle, isDemo, isGuestVehicle }) {
             <div className="absolute top-4 left-4 z-10">
               <span className="text-xs font-bold px-3 py-1.5 rounded-full backdrop-blur-md flex items-center gap-1"
                 style={isDemo
-                  ? { background: C.yellow, color: C.warnDark, boxShadow: '0 2px 8px rgba(255,191,0,0.4)' }
+                  ? { background: C.yellow, color: C.primaryDark, boxShadow: '0 2px 8px rgba(255,191,0,0.4)' }
                   : { background: 'rgba(255,255,255,0.9)', color: C.primary, boxShadow: '0 2px 8px rgba(0,0,0,0.15)' }
                 }>
                 {isDemo ? 'לדוגמה' : 'שמור זמנית'}
@@ -1411,7 +1411,7 @@ export default function Dashboard() {
           {/* Add vehicle button */}
           <Link to={createPageUrl('AddVehicle')} data-tour="add-vehicle">
             <button className="w-full py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 mb-6 transition-all active:scale-[0.98]"
-              style={{ background: C.yellow, color: C.greenDark }}>
+              style={{ background: C.yellow, color: C.primaryDark }}>
               הוספת כלי תחבורה חדש
               <Plus className="w-4 h-4" />
             </button>
@@ -1697,7 +1697,7 @@ export default function Dashboard() {
             <p className="text-sm mb-6" style={{ color: C.muted }}>הוסף את כלי התחבורה הראשון שלך</p>
             <Link to={createPageUrl('AddVehicle')} data-tour="add-vehicle">
               <button className="px-8 py-3 rounded-2xl font-bold"
-                style={{ background: C.yellow, color: C.greenDark }}>
+                style={{ background: C.yellow, color: C.primaryDark }}>
                 הוסף כלי תחבורה
               </button>
             </Link>
@@ -1718,7 +1718,7 @@ export default function Dashboard() {
             {/* Add vehicle button */}
             <Link to={createPageUrl('AddVehicle')} data-tour="add-vehicle">
               <button className="w-full py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 mb-6 transition-all active:scale-[0.98]"
-                style={{ background: C.yellow, color: C.greenDark }}>
+                style={{ background: C.yellow, color: C.primaryDark }}>
                 הוספת כלי תחבורה חדש
                 <Plus className="w-4 h-4" />
               </button>

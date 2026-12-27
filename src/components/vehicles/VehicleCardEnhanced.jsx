@@ -266,7 +266,7 @@ function VehicleCardEnhanced({ vehicle }) {
                   )}
                   {vehicle._isDemo && (
                     <span className="text-xs font-bold px-2 py-0.5 rounded-full shrink-0"
-                      style={{ background: C.yellow, color: C.warnDark }}>
+                      style={{ background: C.yellow, color: C.primaryDark }}>
                       לדוגמה
                     </span>
                   )}

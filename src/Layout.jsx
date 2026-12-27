@@ -237,7 +237,7 @@ function GuestBanner() {
   return (
     <div className="flex items-center gap-2 px-3 py-1" dir="rtl"
       style={{ background: C.grad, borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-      <p className="text-[10px] font-medium text-white/70 flex-1 truncate">מצב אורח</p>
+      <p className="text-[10px] font-medium text-white flex-1 truncate">מצב אורח</p>
       <Link
         to={createPageUrl('Auth')}
         className="text-[11px] font-bold text-white/80 underline underline-offset-2 hover:text-white transition-colors py-2 px-2 touch-manipulation shrink-0"

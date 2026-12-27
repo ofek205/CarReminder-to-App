@@ -190,6 +190,7 @@ function SearchFilterRow({ searchQuery, onSearch, sortBy, onSort, isVessel, them
         />
         {searchQuery && (
           <button onClick={() => onSearch('')}
+            aria-label="נקה חיפוש"
             className="absolute left-1 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full flex items-center justify-center hover:bg-gray-100">
             <X className="w-3 h-3" style={{ color: T.muted }} />
           </button>
@@ -256,7 +257,7 @@ function PremiumEmptyState({ hasFilters, onClearFilters, theme, isVessel }) {
             <p className="text-sm mb-5 max-w-xs mx-auto" style={{ color: T.muted }}>{isVessel ? 'הוסף את כלי השייט הראשון שלך' : 'הוסף את הרכב הראשון שלך וקבל תזכורות לטסט, ביטוח וטיפולים'}</p>
             <Link to={createPageUrl('AddVehicle')}>
               <button className="px-8 py-3 rounded-2xl font-bold text-sm transition-all active:scale-[0.98]"
-                style={{ background: T.yellow, color: T.primary }}>
+                style={{ background: T.yellow, color: C.primaryDark }}>
                 {isVessel ? 'הוסף כלי שייט' : 'הוסף רכב'}
                 <Plus className="w-4 h-4 inline mr-1.5" />
               </button>
@@ -437,7 +438,7 @@ function VehiclesContent({ vehicles, isLoading }) {
         actions={
           <Link to={createPageUrl('AddVehicle')}>
             <button className="flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-2xl font-bold text-sm transition-all active:scale-[0.98]"
-              style={{ background: isVesselPage ? C.card : C.yellow, color: isVesselPage ? T.primary : C.greenDark, boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}>
+              style={{ background: isVesselPage ? C.card : C.yellow, color: isVesselPage ? T.primary : C.primaryDark, boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}>
               {isVesselPage ? 'כלי שייט חדש' : 'רכב חדש'}
               <Plus className="h-4 w-4" />
             </button>

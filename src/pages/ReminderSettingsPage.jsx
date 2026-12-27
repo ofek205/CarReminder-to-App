@@ -131,7 +131,7 @@ function GuestReminderSettings({ embedded = false }) {
             <button
               onClick={() => { window.location.href = '/Auth'; }}
               className="w-full h-12 rounded-2xl font-bold text-sm transition-all active:scale-[0.98]"
-              style={{ background: C.yellow, color: C.primary }}
+              style={{ background: C.yellow, color: C.primaryDark }}
             >
               הירשם בחינם
             </button>

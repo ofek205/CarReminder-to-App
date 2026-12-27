@@ -301,7 +301,7 @@ function AuthAccountSettings({ embedded = false }) {
             {canManage(myRole) && (
               <Button onClick={() => setShowInvite(true)}
                 className="w-full h-12 rounded-2xl font-bold text-base gap-2 mt-2"
-                style={{ background: C.yellow, color: C.primary }}>
+                style={{ background: C.yellow, color: C.primaryDark }}>
                 <UserPlus className="h-5 w-5" />
                 הזמן משתמש חדש
               </Button>
@@ -322,7 +322,7 @@ function AuthAccountSettings({ embedded = false }) {
           </div>
           <Button onClick={() => setShowInvite(true)}
             className="rounded-xl font-bold gap-2 h-10 px-4"
-            style={{ background: C.yellow, color: C.primary }}>
+            style={{ background: C.yellow, color: C.primaryDark }}>
             <UserPlus className="h-4 w-4" />
             הזמן משתמש
           </Button>

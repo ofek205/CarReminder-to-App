@@ -651,7 +651,7 @@ export default function EditVehicle() {
           </div>
           <div className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
             style={{ background: C.yellow, boxShadow: '0 4px 16px rgba(255,191,0,0.45)' }}>
-            <PenLine className="w-5 h-5" style={{ color: T.primary }} />
+            <PenLine className="w-5 h-5" style={{ color: C.primaryDark }} />
           </div>
         </div>
       </div>
@@ -1035,7 +1035,7 @@ export default function EditVehicle() {
               <div className="flex gap-3">
                 <button type="button" onClick={() => setTireQuestion('yes')}
                   className="px-6 py-2.5 rounded-xl text-sm font-bold transition-all"
-                  style={{ background: tireQuestion === 'yes' ? T.yellow : '#fff', color: tireQuestion === 'yes' ? T.primary : T.muted, border: `1.5px solid ${tireQuestion === 'yes' ? T.yellow : T.border}` }}>
+                  style={{ background: tireQuestion === 'yes' ? T.yellow : '#fff', color: tireQuestion === 'yes' ? C.primaryDark : T.muted, border: `1.5px solid ${tireQuestion === 'yes' ? T.yellow : T.border}` }}>
                   כן
                 </button>
                 <button type="button" onClick={() => setTireQuestion('no')}
