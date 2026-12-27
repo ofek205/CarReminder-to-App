@@ -44,17 +44,17 @@ export default function EmptyState({
     >
       {Icon && (
         <div
-          className={`w-16 h-16 rounded-cr-xl flex items-center justify-center mb-4 ${t.bg}`}
+          className={`w-16 h-16 rounded-ui-card flex items-center justify-center mb-4 ${t.bg}`}
           aria-hidden="true"
         >
           <Icon className={`w-7 h-7 ${t.fg}`} strokeWidth={1.8} />
         </div>
       )}
-      <h3 className="text-cr-lg font-cr-semibold text-cr-text-primary leading-tight">
+      <h3 className="ui-card-title text-cr-text-primary">
         {title}
       </h3>
       {description && (
-        <p className="text-cr-sm text-cr-text-secondary mt-1.5 max-w-sm leading-relaxed">
+        <p className="text-ui-body font-normal text-cr-text-secondary mt-1.5 max-w-sm leading-relaxed">
           {description}
         </p>
       )}

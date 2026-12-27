@@ -65,13 +65,49 @@ function detectPlatform() {
   return 'web';
 }
 
+function clearSnoozeKey() {
+  try {
+    localStorage.removeItem(SNOOZE_KEY);
+  } catch {}
+}
+
+function parseSnoozeTimestamp(raw) {
+  const text = String(raw ?? '').trim();
+  if (!text) return null;
+
+  // Canonical format written by snoozeUpdateBanner(): ISO-8601.
+  const iso = Date.parse(text);
+  if (Number.isFinite(iso)) return iso;
+
+  // Accept a numeric epoch-ms string as a defensive fallback. Anything
+  // else (NaN, garbage, empty) is treated as "not snoozed".
+  if (/^[0-9]+$/.test(text)) {
+    const epochMs = Number(text);
+    if (Number.isFinite(epochMs) && epochMs > 0) return epochMs;
+  }
+  return null;
+}
+
 function readSnoozedUntil() {
   try {
     const v = localStorage.getItem(SNOOZE_KEY);
     if (!v) return 0;
-    const ts = Date.parse(v);
-    return Number.isFinite(ts) ? ts : 0;
-  } catch { return 0; }
+    const ts = parseSnoozeTimestamp(v);
+    if (ts == null) {
+      // Invalid stored value: fail open (treat as not snoozed) and drop
+      // the garbage so the next launch does not keep re-reading it.
+      clearSnoozeKey();
+      return 0;
+    }
+    if (ts <= Date.now()) {
+      clearSnoozeKey();
+      return 0;
+    }
+    return ts;
+  } catch {
+    // Private mode / restricted storage: fail open, never throw.
+    return 0;
+  }
 }
 
 function isSnoozed() {
@@ -197,11 +233,15 @@ export default function useUpdateAvailable() {
         : false;
       // Step 6 — respect the 2.5s post-boot grace period to avoid
       // stacking with welcome modals / toast splash.
+      // Honor the 3-day snooze written when the user taps "Later"
+      // or the store CTA. Read at reveal time so a snooze stored in
+      // a previous session still suppresses the banner. Return shape
+      // is unchanged: callers still read `show`.
       const reveal = () => {
         if (cancelled) return;
         setState({
           ready: true,
-          show: needsUpdate,
+          show: needsUpdate && !isSnoozed(),
           currentVersion,
           latestVersion,
           platform,

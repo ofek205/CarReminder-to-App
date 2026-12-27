@@ -32,6 +32,8 @@ import { normalizeIsoDate } from '@/lib/isoDate';
 import { reportUserError } from '@/lib/crashReporter';
 import CountryFlagSelect from '../components/vehicle/CountryFlagSelect';
 import AiDateScan from '../components/shared/AiDateScan';
+import SignUpPromptDialog from '../components/shared/SignUpPromptDialog';
+import { isDemoMode } from '@/lib/demoMode';
 
 // Accept DB rows (UUID v4) and guest rows (`guest_<uuid>`). Anything else
 // is likely a URL-tampering attempt; refuse early rather than pass a
@@ -542,6 +544,25 @@ export default function EditVehicle() {
     }
   };
 
+  // Demo ids (`demo_vehicle_001`, `demo_vessel_001`) fail UUID_RE on
+  // purpose — they are not DB rows. A guest who lands here (card menu,
+  // missing-field chip, typed URL) should see the same signup prompt as
+  // other guest write actions, not the "no vehicle picked" dead-end.
+  // UUID validation for real vehicles is unchanged.
+  // Marketing preview keeps the write-only intercept in Layout: do not
+  // short-circuit to SignUpPromptDialog when isDemoMode() is true.
+  if (isGuest && !isDemoMode() && rawId?.startsWith('demo_')) {
+    return (
+      <div dir="rtl" className="min-h-[60vh]">
+        <SignUpPromptDialog
+          open
+          onClose={() => navigate(createPageUrl(`VehicleDetail?id=${encodeURIComponent(rawId)}`), { replace: true })}
+          reason="כדי לערוך את הפרטים, יש להירשם"
+        />
+      </div>
+    );
+  }
+
   // No id (or bad format) → friendly fallback instead of loading a form
   // with no target. Hosted here, after every hook, so we don't violate
   // rules-of-hooks.
@@ -652,7 +673,7 @@ export default function EditVehicle() {
           </div>
           <div className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
             style={{ background: C.yellow, boxShadow: '0 4px 16px rgba(255,191,0,0.45)' }}>
-            <PenLine className="w-5 h-5" style={{ color: T.primary }} />
+            <PenLine className="w-5 h-5" style={{ color: C.primaryDark }} />
           </div>
         </div>
       </div>
@@ -1036,7 +1057,7 @@ export default function EditVehicle() {
               <div className="flex gap-3">
                 <button type="button" onClick={() => setTireQuestion('yes')}
                   className="px-6 py-2.5 rounded-xl text-sm font-bold transition-all"
-                  style={{ background: tireQuestion === 'yes' ? T.yellow : '#fff', color: tireQuestion === 'yes' ? T.primary : T.muted, border: `1.5px solid ${tireQuestion === 'yes' ? T.yellow : T.border}` }}>
+                  style={{ background: tireQuestion === 'yes' ? T.yellow : '#fff', color: tireQuestion === 'yes' ? C.primaryDark : T.muted, border: `1.5px solid ${tireQuestion === 'yes' ? T.yellow : T.border}` }}>
                   כן
                 </button>
                 <button type="button" onClick={() => setTireQuestion('no')}

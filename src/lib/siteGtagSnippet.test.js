@@ -55,6 +55,8 @@ function boot(options = {}) {
   };
   context.window = context;
   context.URL = URL;
+  context.setTimeout = (fn) => { fn(); return 1; };
+  context.requestIdleCallback = (fn) => { fn(); return 1; };
   if (options.native) context.Capacitor = { isNativePlatform: () => true };
   if (options.inFrame) {
     context.self = {};

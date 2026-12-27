@@ -76,7 +76,7 @@ const DateInput = React.forwardRef(({ className, value, onChange, min, max, disa
         placeholder={placeholder}
         dir="ltr"
         className={cn(
-          "flex h-12 w-full min-w-0 max-w-full rounded-2xl border border-[#E5E0D8] bg-white px-4 py-2 text-sm font-medium text-[#1C2E20] shadow-sm transition-all placeholder:text-[#C0B8AD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B7A53]/20 focus-visible:border-[#4B7A53] disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-12 min-h-[44px] w-full min-w-0 max-w-full rounded-ui-control border border-[#E5E0D8] bg-white px-4 py-2 text-ui-body font-normal text-[#1C2E20] shadow-ui-card transition-all placeholder:text-[#C0B8AD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B7A53]/20 focus-visible:border-[#4B7A53] disabled:cursor-not-allowed disabled:opacity-50",
           className
         )}
         onClick={(e) => {
@@ -217,7 +217,7 @@ const DateInputPopover = React.forwardRef(({ className, value, onChange, min, ma
     <div
       dir="rtl"
       className={cn(
-        "flex h-12 w-full min-w-0 max-w-full items-center gap-1 rounded-2xl border border-[#E5E0D8] bg-white pr-4 pl-1 shadow-sm transition-all focus-within:ring-2 focus-within:ring-[#4B7A53]/20 focus-within:border-[#4B7A53]",
+        "flex h-12 min-h-[44px] w-full min-w-0 max-w-full items-center gap-1 rounded-ui-control border border-[#E5E0D8] bg-white pr-4 pl-1 shadow-ui-card transition-all focus-within:ring-2 focus-within:ring-[#4B7A53]/20 focus-within:border-[#4B7A53]",
         disabled && "cursor-not-allowed opacity-50",
         className
       )}
@@ -234,7 +234,7 @@ const DateInputPopover = React.forwardRef(({ className, value, onChange, min, ma
         placeholder={placeholder}
         // text-right keeps the LTR date visually anchored to the field's
         // start edge in this RTL row.
-        className="min-w-0 flex-1 bg-transparent py-2 text-right text-sm font-medium tabular-nums text-[#1C2E20] placeholder:text-[#C0B8AD] focus:outline-none disabled:cursor-not-allowed"
+        className="min-w-0 flex-1 bg-transparent py-2 text-right text-ui-body font-normal tabular-nums text-[#1C2E20] placeholder:text-[#C0B8AD] focus:outline-none disabled:cursor-not-allowed"
         {...props}
       />
       {/* modal: nested inside Radix Dialog the body gets pointer-events:none.
@@ -245,7 +245,7 @@ const DateInputPopover = React.forwardRef(({ className, value, onChange, min, ma
             type="button"
             disabled={disabled}
             aria-label="פתח לוח שנה"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4B7A53] transition-colors hover:bg-[#4B7A53]/10 disabled:cursor-not-allowed"
+            className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-ui-control text-[#4B7A53] transition-colors hover:bg-[#4B7A53]/10 disabled:cursor-not-allowed"
           >
             <CalendarIcon className="h-4 w-4" />
           </button>
