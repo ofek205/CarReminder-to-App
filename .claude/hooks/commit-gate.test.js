@@ -201,35 +201,97 @@ describe('session id resolution', () => {
     expect(resolveSessionId({ CLAUDE_CODE_SESSION_ID: '  abcdefgh  ' })).toBe('abcdefgh');
   });
 
-  it('prefers CLAUDE_CODE_SESSION_ID over a Cursor payload session id', () => {
-    expect(resolveSessionId(
-      { CLAUDE_CODE_SESSION_ID: 'claude-session-id' },
-      { session_id: 'cursor-session-id' },
-    )).toBe('claude-session-id');
+  it('accepts CURSOR_CONVERSATION_ID when the Claude variable is absent', () => {
+    expect(resolveSessionId({ CURSOR_CONVERSATION_ID: 'bc-d26f27ab-8976-5e9d-862a-f1564b9260d5' })).toBe(
+      'bc-d26f27ab-8976-5e9d-862a-f1564b9260d5'
+    );
   });
 
-  it('accepts the Cursor hook payload session id when Claude env is absent', () => {
-    expect(resolveSessionId({}, { session_id: 'bc-cbff48f3-d072-5f7a-8cfe-997ea7713d90' }))
-      .toBe('bc-cbff48f3-d072-5f7a-8cfe-997ea7713d90');
+  it('trims surrounding whitespace on the Cursor fallback', () => {
+    expect(resolveSessionId({ CURSOR_CONVERSATION_ID: '  cursorid  ' })).toBe('cursorid');
   });
 
-  it('accepts CURSOR_CONVERSATION_ID so approve.cjs can scope a token in this environment', () => {
-    expect(resolveSessionId({ CURSOR_CONVERSATION_ID: 'bc-cbff48f3-d072-5f7a-8cfe-997ea7713d90' }))
-      .toBe('bc-cbff48f3-d072-5f7a-8cfe-997ea7713d90');
+  it('prefers a valid CLAUDE_CODE_SESSION_ID over a valid CURSOR_CONVERSATION_ID', () => {
+    expect(
+      resolveSessionId({
+        CLAUDE_CODE_SESSION_ID: 'claude-session-id',
+        CURSOR_CONVERSATION_ID: 'cursor-session-id',
+      })
+    ).toBe('claude-session-id');
+  });
+
+  it('does not fall through from a malformed Claude id to a valid Cursor id', () => {
+    // Present-and-malformed is a BLOCK, not a hint to try the other source.
+    // Falling through would hide a broken Claude export behind a different key.
+    expect(
+      resolveSessionId({
+        CLAUDE_CODE_SESSION_ID: 'short',
+        CURSOR_CONVERSATION_ID: 'cursor-session-id',
+      })
+    ).toBeNull();
+    expect(
+      resolveSessionId({
+        CLAUDE_CODE_SESSION_ID: '',
+        CURSOR_CONVERSATION_ID: 'cursor-session-id',
+      })
+    ).toBeNull();
+    expect(
+      resolveSessionId({
+        CLAUDE_CODE_SESSION_ID: '../../evil',
+        CURSOR_CONVERSATION_ID: 'cursor-session-id',
+      })
+    ).toBeNull();
+  });
+
+  it('does not fall through from a malformed Claude id to a valid payload session_id', () => {
+    expect(
+      resolveSessionId(
+        { CLAUDE_CODE_SESSION_ID: 'short' },
+        { session_id: 'payload-session-id' }
+      )
+    ).toBeNull();
+  });
+
+  it('accepts payload.session_id when both env vars are absent', () => {
+    expect(resolveSessionId({}, { session_id: 'bc-d26f27ab-8976-5e9d-862a-f1564b9260d5' })).toBe(
+      'bc-d26f27ab-8976-5e9d-862a-f1564b9260d5'
+    );
+  });
+
+  it('trims surrounding whitespace on payload.session_id', () => {
+    expect(resolveSessionId({}, { session_id: '  payloadid  ' })).toBe('payloadid');
+  });
+
+  it('prefers a valid CURSOR_CONVERSATION_ID over payload.session_id', () => {
+    expect(
+      resolveSessionId(
+        { CURSOR_CONVERSATION_ID: 'cursor-session-id' },
+        { session_id: 'payload-session-id' }
+      )
+    ).toBe('cursor-session-id');
+  });
+
+  it('does not use payload.conversation_id as a source', () => {
+    expect(resolveSessionId({}, { conversation_id: 'cursor-session-id' })).toBeNull();
   });
 
   const REJECTED = [
-    [{}, 'the variable is absent'],
-    [{ CLAUDE_CODE_SESSION_ID: '' }, 'it is empty'],
-    [{ CLAUDE_CODE_SESSION_ID: '   ' }, 'it is only whitespace'],
-    [{ CLAUDE_CODE_SESSION_ID: 'short' }, 'it is too short to be an id'],
-    [{ CLAUDE_CODE_SESSION_ID: 'a'.repeat(201) }, 'it is absurdly long'],
-    [{ CLAUDE_CODE_SESSION_ID: '../../etc/passwd' }, 'it walks out of the temp dir'],
-    [{ CLAUDE_CODE_SESSION_ID: 'a/b/cdefgh' }, 'it contains a path separator'],
-    [{ CLAUDE_CODE_SESSION_ID: 'a\\b\\cdefgh' }, 'it contains a windows separator'],
-    [{ CLAUDE_CODE_SESSION_ID: 'C:\\Windows\\Temp\\x' }, 'it is an absolute path'],
-    [{ CLAUDE_CODE_SESSION_ID: 'abcdefgh; rm -rf /' }, 'it carries shell punctuation'],
-    [{ CLAUDE_CODE_SESSION_ID: 'abcdefg\u0000h' }, 'it carries a NUL byte'],
+    [{}, 'both variables are absent'],
+    [{ CLAUDE_CODE_SESSION_ID: '' }, 'the Claude variable is empty'],
+    [{ CLAUDE_CODE_SESSION_ID: '   ' }, 'the Claude variable is only whitespace'],
+    [{ CLAUDE_CODE_SESSION_ID: 'short' }, 'the Claude variable is too short to be an id'],
+    [{ CLAUDE_CODE_SESSION_ID: 'a'.repeat(201) }, 'the Claude variable is absurdly long'],
+    [{ CLAUDE_CODE_SESSION_ID: '../../etc/passwd' }, 'the Claude variable walks out of the temp dir'],
+    [{ CLAUDE_CODE_SESSION_ID: 'a/b/cdefgh' }, 'the Claude variable contains a path separator'],
+    [{ CLAUDE_CODE_SESSION_ID: 'a\\b\\cdefgh' }, 'the Claude variable contains a windows separator'],
+    [{ CLAUDE_CODE_SESSION_ID: 'C:\\Windows\\Temp\\x' }, 'the Claude variable is an absolute path'],
+    [{ CLAUDE_CODE_SESSION_ID: 'abcdefgh; rm -rf /' }, 'the Claude variable carries shell punctuation'],
+    [{ CLAUDE_CODE_SESSION_ID: 'abcdefg\u0000h' }, 'the Claude variable carries a NUL byte'],
+    [{ CURSOR_CONVERSATION_ID: '' }, 'the Cursor variable is empty'],
+    [{ CURSOR_CONVERSATION_ID: '   ' }, 'the Cursor variable is only whitespace'],
+    [{ CURSOR_CONVERSATION_ID: 'short' }, 'the Cursor variable is too short to be an id'],
+    [{ CURSOR_CONVERSATION_ID: '../../etc/passwd' }, 'the Cursor variable walks out of the temp dir'],
+    [{ CURSOR_CONVERSATION_ID: 'a/b/cdefgh' }, 'the Cursor variable contains a path separator'],
   ];
 
   // Every one of these must be null, which is a BLOCK at the call site. The
@@ -239,10 +301,31 @@ describe('session id resolution', () => {
     expect(resolveSessionId(env)).toBeNull();
   });
 
-  it('rejects a non-string, which is what a cleared env var can look like', () => {
-    for (const value of [undefined, null, 42, {}]) {
-      expect(resolveSessionId({ CLAUDE_CODE_SESSION_ID: value })).toBeNull();
+  it('treats an undefined Claude variable as absent and falls through to Cursor', () => {
+    expect(
+      resolveSessionId({
+        CLAUDE_CODE_SESSION_ID: undefined,
+        CURSOR_CONVERSATION_ID: 'cursor-session-id',
+      })
+    ).toBe('cursor-session-id');
+  });
+
+  it('rejects a non-string Claude value without falling through to Cursor', () => {
+    // null / 42 / {} mean the key is present. Present-and-unusable is a BLOCK.
+    for (const value of [null, 42, {}]) {
+      expect(
+        resolveSessionId({
+          CLAUDE_CODE_SESSION_ID: value,
+          CURSOR_CONVERSATION_ID: 'cursor-session-id',
+        })
+      ).toBeNull();
     }
+  });
+
+  it('returns null when env and payload session_id are all unusable', () => {
+    expect(resolveSessionId({}, {})).toBeNull();
+    expect(resolveSessionId({}, { session_id: 'short' })).toBeNull();
+    expect(resolveSessionId({}, { session_id: '../../evil' })).toBeNull();
   });
 });
 
@@ -329,22 +412,44 @@ describe('the gate as a spawned process', () => {
     tool_use_id: 'toolu_test',
   });
 
-  /** `sessionId: null` means the variable is absent, not empty. */
-  const run = (command, sessionId, input) => {
+  /**
+   * Strip both session sources from the inherited environment so a live
+   * Cursor conversation id on this machine cannot make a "no id" case pass.
+   */
+  const isolateEnv = (overrides = {}) => {
     const env = { ...process.env };
+    delete env.CLAUDE_CODE_SESSION_ID;
     delete env.CURSOR_CONVERSATION_ID;
-    if (sessionId === null) delete env.CLAUDE_CODE_SESSION_ID;
-    else env.CLAUDE_CODE_SESSION_ID = sessionId;
+    return Object.assign(env, overrides);
+  };
 
-    const body = input === undefined
-      ? JSON.stringify(sessionId === null ? { ...payload(command), session_id: undefined } : payload(command))
-      : input;
+  /** `sessionId: null` means CLAUDE_CODE_SESSION_ID is absent, not empty. */
+  const run = (command, sessionId, input, extraEnv) => {
+    const env = isolateEnv(extraEnv);
+    if (sessionId !== null) env.CLAUDE_CODE_SESSION_ID = sessionId;
 
     return spawnSync(process.execPath, [GATE], {
-      input: body,
+      input: input === undefined ? JSON.stringify(payload(command)) : input,
       env,
       encoding: 'utf8',
     });
+  };
+
+  const runCursor = (command, cursorId, extraEnv) =>
+    run(command, null, undefined, { CURSOR_CONVERSATION_ID: cursorId, ...extraEnv });
+
+  /** Both env vars absent; identity comes only from payload.session_id. */
+  const runPayload = (command, payloadSessionId) =>
+    run(
+      command,
+      null,
+      JSON.stringify({ ...payload(command), session_id: payloadSessionId })
+    );
+
+  const payloadWithoutSession = (command) => {
+    const body = payload(command);
+    delete body.session_id;
+    return JSON.stringify(body);
   };
 
   it('blocks a gated command when this session has no token', () => {
@@ -409,25 +514,114 @@ describe('the gate as a spawned process', () => {
   });
 
   it('blocks a gated command when the session cannot be identified', () => {
-    // The fail-closed half of the undocumented-env-var risk. If Claude Code
-    // stops exporting CLAUDE_CODE_SESSION_ID, gated commands stop, loudly.
-    const r = run('git commit -m x', null);
+    // The fail-closed half of the undocumented-source risk. If neither env
+    // var nor payload.session_id yields an id, gated commands stop, loudly.
+    const r = run('git commit -m x', null, payloadWithoutSession('git commit -m x'));
     expect(r.status).toBe(2);
-    expect(r.stderr).toContain('could not identify this Claude session');
+    expect(r.stderr).toContain('could not identify this session');
+    expect(r.stderr).toContain('CLAUDE_CODE_SESSION_ID');
+    expect(r.stderr).toContain('CURSOR_CONVERSATION_ID');
+    expect(r.stderr).toContain('session_id');
   });
 
   it('still allows ungated commands when the session cannot be identified', () => {
     // The order of the checks in main() is load-bearing. Resolving the session
     // before the isGated check would block EVERY Bash call in a session with no
     // session id, which is a broken tool, not a safe gate.
-    expect(run('git status --short', null).status).toBe(0);
-    expect(run('npm run build', null).status).toBe(0);
+    expect(run('git status --short', null, payloadWithoutSession('git status --short')).status).toBe(0);
+    expect(run('npm run build', null, payloadWithoutSession('npm run build')).status).toBe(0);
   });
 
   it('blocks a gated command when the session id is path-shaped', () => {
     const r = run('git commit -m x', '../../evil');
     expect(r.status).toBe(2);
-    expect(r.stderr).toContain('could not identify this Claude session');
+    expect(r.stderr).toContain('could not identify this session');
+  });
+
+  it('blocks a malformed Claude id even when CURSOR_CONVERSATION_ID is valid', () => {
+    const cursorId = nextId('cursorfallback');
+    const r = run('git commit -m x', 'short', undefined, {
+      CURSOR_CONVERSATION_ID: cursorId,
+    });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('could not identify this session');
+  });
+
+  it('blocks a malformed Claude id even when payload.session_id is valid', () => {
+    const payloadId = nextId('payloadfallback');
+    const r = run(
+      'git commit -m x',
+      'short',
+      JSON.stringify({ ...payload('git commit -m x'), session_id: payloadId })
+    );
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('could not identify this session');
+  });
+
+  it('accepts a valid payload.session_id when both env vars are absent', () => {
+    const id = nextId('payloadok');
+    put(id, Date.now());
+    expect(runPayload('git commit -m x', id).status).toBe(0);
+  });
+
+  it('does not let one payload session spend another payload session\'s token', () => {
+    const mine = nextId('payloadvictim');
+    const theirs = nextId('payloadthief');
+    const theirToken = put(theirs, Date.now());
+
+    const r = runPayload('git commit -m x', mine);
+    expect(r.status).toBe(2);
+    expect(fs.existsSync(theirToken)).toBe(true);
+  });
+
+  it('consumes a payload-derived token, so a second attempt is blocked', () => {
+    const id = nextId('payloadsingle');
+    const p = put(id, Date.now());
+    expect(runPayload('git commit -m x', id).status).toBe(0);
+    expect(fs.existsSync(p)).toBe(false);
+    expect(runPayload('git commit -m x', id).status).toBe(2);
+  });
+
+  it('blocks an expired payload-derived token and clears it', () => {
+    const id = nextId('payloadexpired');
+    const p = put(id, Date.now() - 11 * 60 * 1000);
+    const r = runPayload('git commit -m x', id);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(/expired \d+ minutes ago/);
+    expect(fs.existsSync(p)).toBe(false);
+  });
+
+  it('accepts a valid CURSOR_CONVERSATION_ID when the Claude variable is absent', () => {
+    const id = nextId('cursorok');
+    put(id, Date.now());
+    expect(runCursor('git commit -m x', id).status).toBe(0);
+  });
+
+  it('does not let one Cursor session spend another Cursor session\'s token', () => {
+    const mine = nextId('cursorvictim');
+    const theirs = nextId('cursorthief');
+    const theirToken = put(theirs, Date.now());
+
+    const r = runCursor('git commit -m x', mine);
+    expect(r.status).toBe(2);
+    expect(fs.existsSync(theirToken)).toBe(true);
+  });
+
+  it('consumes a Cursor-derived token, so a second attempt is blocked', () => {
+    const id = nextId('cursorsingle');
+    const p = put(id, Date.now());
+    expect(runCursor('git commit -m x', id).status).toBe(0);
+    expect(fs.existsSync(p)).toBe(false);
+    expect(runCursor('git commit -m x', id).status).toBe(2);
+  });
+
+  it('blocks an expired Cursor-derived token and clears it', () => {
+    const id = nextId('cursorexpired');
+    const p = put(id, Date.now() - 11 * 60 * 1000);
+    const r = runCursor('git commit -m x', id);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(/expired \d+ minutes ago/);
+    expect(fs.existsSync(p)).toBe(false);
   });
 
   it('never falls back to the pre-scoping shared token', () => {
@@ -459,31 +653,33 @@ describe('the gate as a spawned process', () => {
     expect(r.status).toBe(0);
   });
 
-  it('lets CLAUDE_CODE_SESSION_ID win over payload.session_id', () => {
-    // Claude Code exports the env var to both the hook and approve.cjs.
-    // When it is present it remains the key, even if the payload names
-    // a different session.
+  it('ignores payload.session_id, because approve.cjs cannot see it', () => {
+    // Deliberate, and documented in commit-gate.cjs: the two halves must agree
+    // on the key, and only the environment reaches both. A token for the ENV
+    // session is spendable even though the payload names a different session.
     const envId = nextId('envwins');
     put(envId, Date.now());
-    const env = { ...process.env, CLAUDE_CODE_SESSION_ID: envId };
-    delete env.CURSOR_CONVERSATION_ID;
     const r = spawnSync(process.execPath, [GATE], {
       input: JSON.stringify({ ...payload('git commit -m x'), session_id: 'some-other-session-id' }),
-      env,
+      env: isolateEnv({ CLAUDE_CODE_SESSION_ID: envId }),
       encoding: 'utf8',
     });
     expect(r.status).toBe(0);
   });
 
-  it('accepts a Cursor payload session id when Claude env is absent', () => {
-    const id = nextId('cursorpayload');
-    put(id, Date.now());
-    const env = { ...process.env };
-    delete env.CLAUDE_CODE_SESSION_ID;
-    delete env.CURSOR_CONVERSATION_ID;
+  it('prefers CURSOR_CONVERSATION_ID over payload.session_id when the env var is present', () => {
+    // If the hook env ever starts carrying the conversation id, that value is
+    // the key. payload.session_id is the fallback for the measured Cursor case
+    // where the hook env has neither session variable.
+    const envId = nextId('cursorenvwins');
+    put(envId, Date.now());
     const r = spawnSync(process.execPath, [GATE], {
-      input: JSON.stringify({ ...payload('git commit -m x'), session_id: id }),
-      env,
+      input: JSON.stringify({
+        ...payload('git commit -m x'),
+        session_id: 'some-other-session-id',
+        conversation_id: 'yet-another-session-id',
+      }),
+      env: isolateEnv({ CURSOR_CONVERSATION_ID: envId }),
       encoding: 'utf8',
     });
     expect(r.status).toBe(0);
@@ -491,13 +687,14 @@ describe('the gate as a spawned process', () => {
 
   // ── approve.cjs, the other half ──
 
-  const approve = (sessionId) => {
-    const env = { ...process.env };
-    delete env.CURSOR_CONVERSATION_ID;
-    if (sessionId === null) delete env.CLAUDE_CODE_SESSION_ID;
-    else env.CLAUDE_CODE_SESSION_ID = sessionId;
+  const approve = (sessionId, extraEnv) => {
+    const env = isolateEnv(extraEnv);
+    if (sessionId !== null) env.CLAUDE_CODE_SESSION_ID = sessionId;
     return spawnSync(process.execPath, [APPROVE], { env, encoding: 'utf8' });
   };
+
+  const approveCursor = (cursorId, extraEnv) =>
+    approve(null, { CURSOR_CONVERSATION_ID: cursorId, ...extraEnv });
 
   it('approve.cjs writes a token the gate then accepts, end to end', () => {
     // The round trip. Neither half is verified by testing it alone: this is
@@ -544,15 +741,65 @@ describe('the gate as a spawned process', () => {
     expect(r.stderr).toContain('NO TOKEN WRITTEN');
   });
 
-  it('approve.cjs can scope a token from CURSOR_CONVERSATION_ID', () => {
-    const id = nextId('cursorapprove');
+  it('approve.cjs and the gate agree on the key in the Cursor case', () => {
+    // The round trip for the fallback source. If approve.cjs still read only
+    // CLAUDE_CODE_SESSION_ID, this would write nothing and the gate would stay
+    // shut; if the two hashed different strings, the token would be unspendable.
+    const id = nextId('cursorroundtrip');
     const p = tokenPath(id);
     written.add(p);
-    const env = { ...process.env, CURSOR_CONVERSATION_ID: id };
-    delete env.CLAUDE_CODE_SESSION_ID;
-    const a = spawnSync(process.execPath, [APPROVE], { env, encoding: 'utf8' });
+
+    const a = approveCursor(id);
     expect(a.status).toBe(0);
+    expect(a.stdout).toContain(id);
     expect(fs.existsSync(p)).toBe(true);
+
+    expect(runCursor('git commit -m x', id).status).toBe(0);
+    expect(fs.existsSync(p)).toBe(false);
+  });
+
+  it('approve.cjs refuses a malformed Claude id even when Cursor id is valid', () => {
+    const r = approve('short', { CURSOR_CONVERSATION_ID: nextId('approvenofallthrough') });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('NO TOKEN WRITTEN');
+    expect(r.stderr).toContain('CLAUDE_CODE_SESSION_ID');
+    expect(r.stderr).toContain('CURSOR_CONVERSATION_ID');
+  });
+
+  it('approve.cjs writes a Cursor-scoped token no OTHER Cursor session can spend', () => {
+    const mine = nextId('cursorscoped');
+    const other = nextId('cursoroutsider');
+    written.add(tokenPath(mine));
+
+    expect(approveCursor(mine).status).toBe(0);
+    expect(runCursor('git commit -m x', other).status).toBe(2);
+    expect(fs.existsSync(tokenPath(mine))).toBe(true);
+  });
+
+  it('approve.cjs token for CURSOR_CONVERSATION_ID is spendable by a matching payload.session_id', () => {
+    // The measured Cursor split: approve.cjs sees the Shell env var, the hook
+    // sees payload.session_id, and those two strings must be the same key.
+    const id = nextId('payloadroundtrip');
+    const p = tokenPath(id);
+    written.add(p);
+
+    const a = approveCursor(id);
+    expect(a.status).toBe(0);
+    expect(a.stdout).toContain(id);
+    expect(fs.existsSync(p)).toBe(true);
+
+    expect(runPayload('git commit -m x', id).status).toBe(0);
+    expect(fs.existsSync(p)).toBe(false);
+  });
+
+  it('rejects a payload session B when approve.cjs wrote a token for session A', () => {
+    const sessionA = nextId('approvesessiona');
+    const sessionB = nextId('hooksessionb');
+    written.add(tokenPath(sessionA));
+
+    expect(approveCursor(sessionA).status).toBe(0);
+    expect(runPayload('git commit -m x', sessionB).status).toBe(2);
+    expect(fs.existsSync(tokenPath(sessionA))).toBe(true);
   });
 });
 

@@ -35,6 +35,10 @@ jobs:
       - env:
           VITE_SUPABASE_URL:      ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          # Dummy provider keys: if Vite still inlined VITE_* secrets,
+          # postbuild's check-bundle-secrets scan would fail this job.
+          VITE_GROQ_API_KEY:      gsk_ci_dummy_must_not_ship_in_bundle
+          VITE_GEMINI_API_KEY:    AIzaCiDummyMustNotShipInBundle
         run: npm run build
 
   lint:
@@ -102,3 +106,22 @@ jobs:
       # most of the call sites. Use the `adminSupabase` export instead.
       # See scripts/check-view-as-identity.cjs.
       - run: node scripts/check-view-as-identity.cjs
+
+  bundle-secrets:
+    name: Bundle secrets gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      # Same dummy-key proof as the Build job: a leak of gsk_ / AIza /
+      # VITE_*_API_KEY into dist/ fails the scan. Needs no real secrets.
+      - env:
+          VITE_SUPABASE_URL:      https://example.supabase.co
+          VITE_SUPABASE_ANON_KEY: aaa.bbb.ccc
+          VITE_GROQ_API_KEY:      gsk_ci_dummy_must_not_ship_in_bundle
+          VITE_GEMINI_API_KEY:    AIzaCiDummyMustNotShipInBundle
+        run: npm run build
