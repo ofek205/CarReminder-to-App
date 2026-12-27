@@ -17,6 +17,7 @@ for (const route of marketingRoutes) {
     await fs.access(path.join('dist', match[1]));
   }
 }
+const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 for (const page of [...guides, ...productPages]) {
   const route = `/website/${guides.includes(page) ? 'guides/' : ''}${page.slug}`;
   // A page may be rendered by its own component rather than the shared
@@ -26,7 +27,14 @@ for (const page of [...guides, ...productPages]) {
   if (!Array.isArray(page.sections)) continue;
   for (const [heading, paragraph] of page.sections) {
     assert.ok(pages.get(route).includes(heading), `${route}: section heading is available without JavaScript`);
-    assert.ok(pages.get(route).includes(paragraph), `${route}: full article is available without JavaScript`);
+    if (Array.isArray(paragraph)) {
+      assert.ok(pages.get(route).includes('<ol'), `${route}: numbered steps render as a list without JavaScript`);
+      for (const step of paragraph) {
+        assert.ok(pages.get(route).includes(escapeHtml(step)), `${route}: numbered step is available without JavaScript`);
+      }
+    } else {
+      assert.ok(pages.get(route).includes(escapeHtml(paragraph)), `${route}: full article is available without JavaScript`);
+    }
   }
 }
 for (const [route, html] of pages) {
@@ -74,6 +82,7 @@ assert.ok(!pages.get('/website/guides/test-reminder').includes('data-link-locati
 assert.ok(pages.get('/website/vehicle-lookup').includes('data-link-location="hero"'), 'vehicle lookup hero store links are labeled');
 assert.ok(pages.get('/website/vehicle-lookup').includes('data-link-location="download"'), 'vehicle lookup keeps the bottom download block');
 assert.ok(pages.get('/website/test-insurance-reminders').includes('data-link-location="hero"'), 'reminders hero store links are labeled');
+assert.ok(pages.get('/website/accident-documentation').includes('data-link-location="hero"'), 'accident documentation hero store links are labeled');
 assert.ok(pages.get('/website/child-in-car-reminder').includes('data-link-location="page_cta"'), 'child reminder store links are labeled page_cta');
 assert.ok(!pages.get('/website/child-in-car-reminder').includes('data-link-location="download"'), 'child reminder page does not render the shared download block');
 for (const file of ['src/pages/Marketing.jsx', 'src/lib/marketingContent.js', 'src/lib/marketingSpecialties.js']) {
@@ -183,6 +192,9 @@ for (const route of ['/website/test-insurance-reminders', '/website/guides/test-
 for (const route of ['/website/documents', '/website/guides/maintenance-log', '/website/guides/test-reminder']) {
   assert.ok(pages.get(route).includes('href="/website/guides/vehicle-documents"'), `${route}: links to the documents guide`);
 }
+assert.ok(pages.get('/website/accident-documentation').includes('href="/website/documents"'), 'accident documentation links to documents');
+assert.ok(pages.get('/website/accident-documentation').includes('href="/website/vehicle-lookup"'), 'accident documentation links to vehicle lookup');
+assert.ok(pages.get('/website/accident-documentation').includes('href="/website/test-insurance-reminders"'), 'accident documentation links to reminders');
 
 assert.equal((homeHtml.match(/\/marketing\/cards\/[^"]+\.webp/g) || []).length, 8, 'homepage category cards use the resized files');
 assert.ok(homeHtml.includes('type="image/avif"'), 'category cards offer AVIF');
