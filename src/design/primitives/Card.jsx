@@ -4,8 +4,8 @@ import React from 'react';
  * <Card> — flat surface with border, used for nearly every container.
  *
  * Variants:
- *   default   — white surface, subtle border, no shadow (the default!)
- *   elevated  — white surface, soft shadow (use sparingly)
+ *   default   — white surface, subtle border, subtle card shadow
+ *   elevated  — white surface, same subtle card shadow (use sparingly)
  *   subtle    — gray-50 surface, useful inside another card
  *   brand     — branded green-tinted surface for promotional containers
  *   outline   — transparent background, just a border
@@ -23,8 +23,8 @@ import React from 'react';
  *   Use a wrapping <Link> or <button>. The card stays a pure container.
  */
 const variantClasses = {
-  default:  'bg-cr-surface-card border border-cr-border-default',
-  elevated: 'bg-cr-surface-card border border-cr-border-subtle shadow-cr-card',
+  default:  'bg-cr-surface-card border border-cr-border-default shadow-ui-card',
+  elevated: 'bg-cr-surface-card border border-cr-border-subtle shadow-ui-card',
   subtle:   'bg-cr-surface-subtle border border-cr-border-subtle',
   brand:    'bg-cr-surface-brand-soft border border-cr-brand-primary/20',
   outline:  'bg-transparent border border-cr-border-default',
@@ -47,7 +47,7 @@ export default function Card({
   const v = variantClasses[variant] || variantClasses.default;
   const s = sizeClasses[size] || sizeClasses.md;
   return (
-    <Tag className={`rounded-cr-lg ${v} ${s} ${className}`} {...rest}>
+    <Tag className={`rounded-ui-card ${v} ${s} ${className}`} {...rest}>
       {children}
     </Tag>
   );

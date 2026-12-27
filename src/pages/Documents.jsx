@@ -1219,7 +1219,7 @@ function GuestDocuments({ vehicleIdParam }) {
         title="מסמכים"
         backPage={vehicleIdParam ? `VehicleDetail?id=${vehicleIdParam}` : undefined}
         actions={
-          <Button onClick={() => setShowAdd(true)} className="gap-2 text-xs sm:text-sm rounded-2xl font-bold" style={{ background: C.yellow, color: C.primary }}>
+          <Button onClick={() => setShowAdd(true)} className="gap-2 text-xs sm:text-sm rounded-2xl font-bold" style={{ background: C.yellow, color: C.primaryDark }}>
             <Plus className="h-4 w-4" />
             הוסף מסמך
           </Button>
@@ -1311,8 +1311,8 @@ function GuestDocuments({ vehicleIdParam }) {
             </p>
             <Button
               onClick={() => { window.location.href = '/Auth'; }}
-              className="w-full h-12 text-white rounded-2xl font-bold text-sm"
-              style={{ background: C.yellow, color: C.primary }}
+              className="w-full h-12 rounded-2xl font-bold text-sm"
+              style={{ background: C.yellow, color: C.primaryDark }}
             >
               הירשם בחינם
             </Button>
@@ -1770,7 +1770,7 @@ function AuthDocuments({ vehicleIdParam }) {
         title="מסמכים"
         backPage={vehicleIdParam ? `VehicleDetail?id=${vehicleIdParam}` : undefined}
         actions={canEdit(role) && (
-          <Button onClick={() => setShowAdd(true)} className="gap-2 text-xs sm:text-sm rounded-2xl font-bold" style={{ background: C.yellow, color: C.primary }}>
+          <Button onClick={() => setShowAdd(true)} className="gap-2 text-xs sm:text-sm rounded-2xl font-bold" style={{ background: C.yellow, color: C.primaryDark }}>
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">{aiScanOn ? 'סרוק / העלה מסמך' : 'העלה מסמך'}</span>
             <span className="sm:hidden">העלה</span>

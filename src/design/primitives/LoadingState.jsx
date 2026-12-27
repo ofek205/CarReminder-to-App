@@ -27,7 +27,7 @@ export default function LoadingState({
   if (variant === 'inline') {
     const px = size || 16;
     return (
-      <span dir="rtl" className={`inline-flex items-center gap-2 text-cr-sm text-cr-text-secondary ${className}`}>
+      <span dir="rtl" className={`inline-flex items-center gap-2 text-ui-body font-normal text-cr-text-secondary ${className}`}>
         <Loader2 size={px} className="animate-spin text-cr-brand-primary" aria-hidden="true" />
         {label && <span>{label}</span>}
       </span>
@@ -49,7 +49,7 @@ export default function LoadingState({
     >
       <Loader2 size={px} className="animate-spin text-cr-brand-primary" aria-hidden="true" />
       {label && (
-        <p className="mt-3 text-cr-sm text-cr-text-secondary font-cr-medium">{label}</p>
+        <p className="mt-3 text-ui-body font-normal text-cr-text-secondary">{label}</p>
       )}
     </div>
   );
@@ -63,7 +63,7 @@ export default function LoadingState({
 export function SkeletonBar({ className = '', width = '100%', height = 12 }) {
   return (
     <div
-      className={`bg-cr-surface-subtle rounded-cr-md cr-skeleton-shimmer ${className}`}
+      className={`bg-cr-surface-subtle rounded-ui-control cr-skeleton-shimmer ${className}`}
       style={{ width, height }}
       aria-hidden="true"
     />

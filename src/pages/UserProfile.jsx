@@ -34,6 +34,7 @@ import SystemErrorBanner from '../components/shared/SystemErrorBanner';
 import PinLockCard from '../components/shared/PinLockCard';
 import ChangePasswordCard from '../components/profile/ChangePasswordCard';
 import { C } from '@/lib/designTokens';
+import { daysUntil } from '@/components/shared/ReminderEngine';
 
 const MIN_AGE_YEARS = 12;
 
@@ -68,12 +69,6 @@ function calcAge(birthDate) {
   const m = today.getMonth() - bd.getMonth();
   if (m < 0 || (m === 0 && today.getDate() < bd.getDate())) age--;
   return age >= 0 && age < 150 ? age : null;
-}
-
-function daysUntil(dateStr) {
-  if (!dateStr) return null;
-  const diff = new Date(dateStr) - new Date();
-  return Math.ceil(diff / (1000 * 60 * 60 * 24));
 }
 
 const GOV_LICENSE_RENEWAL_URL = 'https://www.gov.il/he/service/renew_driving_license';

@@ -33,14 +33,9 @@ import { createPageUrl } from '@/utils';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { isCme, CME_LICENCE_WORD } from '@/components/shared/DateStatusUtils';
+import { daysUntil } from '@/components/shared/ReminderEngine';
 
 // ---------- helpers ---------------------------------------------------
-
-function daysUntil(dateStr) {
-  if (!dateStr) return null;
-  const diff = new Date(dateStr) - new Date();
-  return Math.ceil(diff / (1000 * 60 * 60 * 24));
-}
 
 function statusBadge(label, days) {
   if (days === null || days === undefined) {

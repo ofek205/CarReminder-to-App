@@ -277,6 +277,21 @@ function formatPlate(raw) {
   return p;
 }
 
+// Digit-only plate identity. Leading zeros stay: historical cancelled
+// registries store `04359504`, which is a different key from `4359504`.
+function plateDigitsOf(value) {
+  return String(value ?? '').replace(/\D/g, '');
+}
+
+function recordMatchesPlate(record, plateDigits, field = 'mispar_rechev') {
+  return plateDigitsOf(record?.[field]) === plateDigits;
+}
+
+function exactPlateRecords(records, plateDigits, field = 'mispar_rechev') {
+  if (!Array.isArray(records) || records.length === 0) return [];
+  return records.filter((r) => recordMatchesPlate(r, plateDigits, field));
+}
+
 /**
  * Map a raw registration record to sanitized form fields.
  */
@@ -534,13 +549,12 @@ function mapCmeRecord(r) {
 }
 
 /**
- * Fetch a single CME record by exact mispar_tzama match. Different
- * pattern from fetchGovApi (q=fulltext) because mispar_tzama is
- * numeric and we want a precise hit, not "any record whose any field
- * happens to contain '1002'".
+ * Fetch a single CME record by exact mispar_tzama match. Same exact-
+ * filter pattern as fetchGovApi: a precise hit, not "any record whose
+ * any field happens to contain '1002'".
  */
 async function fetchCmeApi(plateDigits) {
-  const filters = JSON.stringify({ mispar_tzama: Number(plateDigits) });
+  const filters = JSON.stringify({ mispar_tzama: plateDigits });
   const url = `${API_BASE}?resource_id=${encodeURIComponent(CME_RESOURCE_ID)}&filters=${encodeURIComponent(filters)}&limit=1`;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 8000);
@@ -550,7 +564,8 @@ async function fetchCmeApi(plateDigits) {
     if (!res.ok) return null;
     const json = await res.json();
     if (!json.success || !json.result?.records?.length) return null;
-    return json.result.records;
+    const exact = exactPlateRecords(json.result.records, plateDigits, 'mispar_tzama');
+    return exact.length ? exact : null;
   } catch (err) {
     clearTimeout(timeoutId);
     if (err.name === 'AbortError') throw new Error('הבקשה לשרת הממשלתי ארכה יותר מדי. נסה שנית.');
@@ -640,11 +655,10 @@ function mapInactiveNoModelRecord(r) {
 /**
  * Fetch a single inactive-no-model record by exact mispar_rechev match.
  * Same exact-filter pattern as fetchCmeApi — safe for short plates
- * (4-6 digits) where the standard q=fulltext on the active datasets
- * would false-match unrelated rows.
+ * (4-6 digits) where a free-text search would false-match unrelated rows.
  */
 async function fetchInactiveNoModelApi(plateDigits) {
-  const filters = JSON.stringify({ mispar_rechev: Number(plateDigits) });
+  const filters = JSON.stringify({ mispar_rechev: plateDigits });
   const url = `${API_BASE}?resource_id=${encodeURIComponent(INACTIVE_NO_MODEL_RESOURCE_ID)}&filters=${encodeURIComponent(filters)}&limit=1`;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 8000);
@@ -654,7 +668,8 @@ async function fetchInactiveNoModelApi(plateDigits) {
     if (!res.ok) return null;
     const json = await res.json();
     if (!json.success || !json.result?.records?.length) return null;
-    return json.result.records;
+    const exact = exactPlateRecords(json.result.records, plateDigits);
+    return exact.length ? exact : null;
   } catch (err) {
     clearTimeout(timeoutId);
     if (err.name === 'AbortError') throw new Error('הבקשה לשרת הממשלתי ארכה יותר מדי. נסה שנית.');
@@ -671,7 +686,7 @@ async function fetchInactiveNoModelApi(plateDigits) {
  * mapRecord on the result without a dedicated mapper.
  */
 async function fetchInactiveWithModelApi(plateDigits) {
-  const filters = JSON.stringify({ mispar_rechev: Number(plateDigits) });
+  const filters = JSON.stringify({ mispar_rechev: plateDigits });
   const url = `${API_BASE}?resource_id=${encodeURIComponent(INACTIVE_WITH_MODEL_RESOURCE_ID)}&filters=${encodeURIComponent(filters)}&limit=1`;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 8000);
@@ -681,7 +696,8 @@ async function fetchInactiveWithModelApi(plateDigits) {
     if (!res.ok) return null;
     const json = await res.json();
     if (!json.success || !json.result?.records?.length) return null;
-    return json.result.records;
+    const exact = exactPlateRecords(json.result.records, plateDigits);
+    return exact.length ? exact : null;
   } catch (err) {
     clearTimeout(timeoutId);
     if (err.name === 'AbortError') throw new Error('הבקשה לשרת הממשלתי ארכה יותר מדי. נסה שנית.');
@@ -735,7 +751,11 @@ async function fetchAircraftApi(plate) {
     if (!res.ok) return null;
     const json = await res.json();
     if (!json.success || !json.result?.records?.length) return null;
-    return json.result.records;
+    const records = json.result.records;
+    const matched = AIRCRAFT_PLATE_REGEX.test(upper)
+      ? records.filter((r) => String(r.Expr1 || '').toUpperCase() === upper)
+      : records.filter((r) => String(r.MSPR_SIDORI_MTOS || '').toUpperCase() === upper);
+    return matched.length ? matched : null;
   } catch (err) {
     clearTimeout(timeoutId);
     if (err.name === 'AbortError') throw new Error('הבקשה לשרת הממשלתי ארכה יותר מדי. נסה שנית.');
@@ -805,7 +825,7 @@ function mapSpecRecord(r) {
  */
 async function fetchLastTestKm(plateDigits) {
   try {
-    const filters = JSON.stringify({ mispar_rechev: Number(plateDigits) });
+    const filters = JSON.stringify({ mispar_rechev: plateDigits });
     const url = `${API_BASE}?resource_id=${encodeURIComponent(LAST_TEST_KM_RESOURCE_ID)}&filters=${encodeURIComponent(filters)}&limit=1`;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 6000);
@@ -813,7 +833,7 @@ async function fetchLastTestKm(plateDigits) {
     clearTimeout(timeoutId);
     if (!res.ok) return null;
     const json = await res.json();
-    const record = json?.result?.records?.[0];
+    const record = exactPlateRecords(json?.result?.records, plateDigits)[0];
     if (!record) return null;
     // Verified column name from the dataset's `fields` schema:
     // `kilometer_test_aharon` (numeric, the odometer reading at the
@@ -850,28 +870,18 @@ async function fetchLastTestKm(plateDigits) {
  */
 async function fetchOwnershipHistory(plateDigits) {
   try {
-    // We DON'T use a filters= query here because the gov.il datastore_search
-    // exact-match filter on this dataset has flaky behavior with 7-digit
-    // numerics — depending on whether the column is stored as int or
-    // text we get either a hit or 0 results. Using q=fulltext on the
-    // plate number works reliably across both. We then filter the
-    // returned records client-side to the exact plate.
-    const url = `${API_BASE}?resource_id=${encodeURIComponent(OWNERSHIP_HISTORY_RESOURCE_ID)}&q=${encodeURIComponent(plateDigits)}&limit=50`;
+    // Exact mispar_rechev filter. A free-text q= search can return
+    // another plate whose VIN or other column happens to contain these
+    // digits; we still drop any non-matching row client-side.
+    const filters = JSON.stringify({ mispar_rechev: plateDigits });
+    const url = `${API_BASE}?resource_id=${encodeURIComponent(OWNERSHIP_HISTORY_RESOURCE_ID)}&filters=${encodeURIComponent(filters)}&limit=50`;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 6000);
     const res = await fetch(url, { signal: controller.signal });
     clearTimeout(timeoutId);
     if (!res.ok) return null;
     const json = await res.json();
-    const records = json?.result?.records || [];
-    if (records.length === 0) return null;
-
-    // Tighten to records whose plate column matches exactly. Cheap
-    // safeguard against fulltext bleed (e.g. "1234567" matching a VIN
-    // suffix in another row).
-    const exact = records.filter(r =>
-      String(r.mispar_rechev || '').replace(/\D/g, '') === plateDigits
-    );
+    const exact = exactPlateRecords(json?.result?.records, plateDigits);
     if (exact.length === 0) return null;
 
     // Verified column from the dataset's `fields` schema:
@@ -1004,7 +1014,7 @@ function mapPersonalImportRecord(r) {
  */
 async function fetchPersonalImportRecord(plateDigits) {
   try {
-    const filters = JSON.stringify({ mispar_rechev: Number(plateDigits) });
+    const filters = JSON.stringify({ mispar_rechev: plateDigits });
     const url = `${API_BASE}?resource_id=${encodeURIComponent(PERSONAL_IMPORT_RESOURCE_ID)}&filters=${encodeURIComponent(filters)}&limit=1`;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 6000);
@@ -1012,7 +1022,7 @@ async function fetchPersonalImportRecord(plateDigits) {
     clearTimeout(timeoutId);
     if (!res.ok) return null;
     const json = await res.json();
-    return json?.result?.records?.[0] || null;
+    return exactPlateRecords(json?.result?.records, plateDigits)[0] || null;
   } catch {
     return null;
   }
@@ -1144,7 +1154,7 @@ async function fetchActiveModelAnecdote(source, record) {
  */
 async function fetchOpenRecalls(plateDigits) {
   try {
-    const filters = JSON.stringify({ MISPAR_RECHEV: Number(plateDigits) });
+    const filters = JSON.stringify({ MISPAR_RECHEV: plateDigits });
     const url = `${API_BASE}?resource_id=${encodeURIComponent(OPEN_RECALL_RESOURCE_ID)}&filters=${encodeURIComponent(filters)}&limit=10`;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 6000);
@@ -1152,8 +1162,8 @@ async function fetchOpenRecalls(plateDigits) {
     clearTimeout(timeoutId);
     if (!res.ok) return null;
     const json = await res.json();
-    const records = json?.result?.records;
-    if (!Array.isArray(records) || records.length === 0) return null;
+    const records = exactPlateRecords(json?.result?.records, plateDigits, 'MISPAR_RECHEV');
+    if (records.length === 0) return null;
     const mapped = records.map(r => ({
       id:           r.RECALL_ID != null ? String(r.RECALL_ID) : null,
       type:         safeStr(r.SUG_RECALL, 60),
@@ -1230,14 +1240,19 @@ export async function fetchOpenRecallsForPlate(plate) {
 }
 
 /**
- * Looks up a vehicle by its Israeli license plate number.
- * Returns registration data + detailed tech specs merged together.
- */
-/**
- * Generic fetch helper for gov.il API.
+ * Fetch registry rows whose mispar_rechev equals the entered plate.
+ *
+ * Uses datastore `filters`, not free-text `q=`. A `q=` search matches
+ * every column, so plate 1000001 hits a 1993 Citroën whose engine
+ * number (`mispar_manoa`) is 1000001. The plate is sent as the digit
+ * string (not Number()) so historical cancelled registries that store
+ * `04359504` still match. Client-side exact filtering is the second
+ * gate: a non-matching row is treated as a miss, never as a hit.
  */
 async function fetchGovApi(resourceId, query) {
-  const url = `${API_BASE}?resource_id=${encodeURIComponent(resourceId)}&q=${encodeURIComponent(query)}`;
+  const plateDigits = plateDigitsOf(query);
+  const filters = JSON.stringify({ mispar_rechev: plateDigits });
+  const url = `${API_BASE}?resource_id=${encodeURIComponent(resourceId)}&filters=${encodeURIComponent(filters)}&limit=5`;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 8000);
   try {
@@ -1246,7 +1261,8 @@ async function fetchGovApi(resourceId, query) {
     if (!res.ok) return null;
     const json = await res.json();
     if (!json.success || !json.result?.records?.length) return null;
-    return json.result.records;
+    const exact = exactPlateRecords(json.result.records, plateDigits);
+    return exact.length ? exact : null;
   } catch (err) {
     clearTimeout(timeoutId);
     if (err.name === 'AbortError') throw new Error('הבקשה לשרת הממשלתי ארכה יותר מדי. נסה שנית.');
@@ -1334,7 +1350,14 @@ export async function lookupVehicleByPlate(plate) {
   if (isAircraftPlate(clean)) {
     const aircraftRecords = await fetchAircraftApi(clean);
     if (!aircraftRecords) return null;
-    const fields = mapAircraftRecord(aircraftRecords[0]);
+    const aircraftRecord = aircraftRecords.find((r) => {
+      if (AIRCRAFT_PLATE_REGEX.test(clean)) {
+        return String(r.Expr1 || '').toUpperCase() === clean;
+      }
+      return String(r.MSPR_SIDORI_MTOS || '').toUpperCase() === clean;
+    });
+    if (!aircraftRecord) return null;
+    const fields = mapAircraftRecord(aircraftRecord);
     fields._detectedType = 'aircraft';
     fields._detectedTypeLabel = 'כלי טיס';
     return fields;
@@ -1377,9 +1400,9 @@ export async function lookupVehicleByPlate(plate) {
   //   • CME / construction machinery (mispar_tzama) — exact-match filter
   //   • motorcycles (vintage two-wheelers, e.g. Norton plate 445287)
   //   • heavy (vintage cars filed as heavy, e.g. 1970 VW plate 275182)
-  // The road-vehicle datasets (moto/heavy) are fulltext-only, so we
-  // exact-match mispar_rechev afterwards to stop a short number from
-  // fuzz-matching a VIN/engine field. Probe all four in PARALLEL and
+  // moto/heavy now use the same exact mispar_rechev filter as the
+  // other tiers; we still exact-match afterwards so a leaked non-
+  // matching row cannot become a candidate. Probe all four in PARALLEL and
   // collect every EXACT hit: one hit → use it (flows through the normal
   // single-match path below); 2+ hits → the digits collide across
   // registries (real case: 229080 = Triumph Herald classic + SCHMIDT
@@ -1397,10 +1420,12 @@ export async function lookupVehicleByPlate(plate) {
       fetchGovApi(HEAVY_RESOURCE_ID, clean).catch(() => null),
     ]);
     const exactByRechev = (recs) =>
-      (recs || []).find(r => String(r.mispar_rechev).replace(/\D/g, '') === clean) || null;
+      exactPlateRecords(recs, clean)[0] || null;
     const candidates = [];
-    if (classicRes) candidates.push({ source: 'inactive_classic', record: classicRes[0] });
-    if (cmeRes)     candidates.push({ source: 'cme',              record: cmeRes[0] });
+    const classicRec = exactByRechev(classicRes);
+    if (classicRec) candidates.push({ source: 'inactive_classic', record: classicRec });
+    const cmeRec = exactPlateRecords(cmeRes, clean, 'mispar_tzama')[0] || null;
+    if (cmeRec)     candidates.push({ source: 'cme',              record: cmeRec });
     const motoRec = exactByRechev(motoRes);
     if (motoRec)    candidates.push({ source: 'moto',  record: motoRec });
     const heavyRec = exactByRechev(heavyRes);
@@ -1444,8 +1469,8 @@ export async function lookupVehicleByPlate(plate) {
   }
   // Last-resort tier — the off-road / cancelled-status registry.
   // Only probed for full-length plates because short numbers belong
-  // to the CME namespace (already tried above). Same fulltext q=
-  // mechanic as the active-registry tiers, schema mirrors the
+  // to the CME namespace (already tried above). Exact mispar_rechev
+  // filter, same as the active-registry tiers; schema mirrors the
   // private-car dataset plus `bitul_dt`.
   if (!records && !isShort) {
     records = await fetchGovApi(INACTIVE_RESOURCE_ID, clean);
@@ -1473,6 +1498,9 @@ export async function lookupVehicleByPlate(plate) {
   let personalImportRecordRaw = null;
   if (!records) {
     personalImportRecordRaw = await fetchPersonalImportRecord(clean);
+    if (personalImportRecordRaw && !recordMatchesPlate(personalImportRecordRaw, clean)) {
+      personalImportRecordRaw = null;
+    }
     if (personalImportRecordRaw) source = 'personal_import';
   }
 
@@ -1489,10 +1517,14 @@ export async function lookupVehicleByPlate(plate) {
     record = personalImportRecordRaw;
   } else {
     const plateField = source === 'cme' ? 'mispar_tzama' : 'mispar_rechev';
-    const exact = records.find(
-      r => String(r[plateField]).replace(/\D/g, '') === clean
-    );
-    record = exact ?? records[0];
+    const exact = (records || []).find((r) => recordMatchesPlate(r, clean, plateField));
+    // No exact plate match means not found. Falling back to records[0]
+    // is what turned plate 1000001 into someone else's Citroën 40-201-04.
+    if (!exact) {
+      if (!isShort && await isMainRegistryDown()) throw new GovRegistryDownError();
+      return null;
+    }
+    record = exact;
   }
 
   // Pick the matching mapper. The `inactive` (cancelled, has bitul_dt)

@@ -114,6 +114,18 @@ jobs:
           chmod +x ./scripts/ios-verify-build.sh
           ./scripts/ios-verify-build.sh
 
+      - name: Sync marketing version from package.json
+        # Simulator QA used to boot with the stale MARKETING_VERSION left in
+        # project.pbxproj (6.4.0) while package.json had already moved on, so
+        # the in-app update popup fired immediately. ios-release.yml already
+        # syncs this via agvtool; Appetize QA needs the same so the binary
+        # reports the real app version.
+        working-directory: ios/App
+        run: |
+          VERSION="$(node -p "require('${GITHUB_WORKSPACE}/package.json').version")"
+          echo "Setting iOS marketing version to $VERSION"
+          xcrun agvtool new-marketing-version "$VERSION"
+
       - name: Build Debug for iOS Simulator (unsigned)
         working-directory: ios/App
         # Workspace (not the bare xcodeproj) so the Pods target links.

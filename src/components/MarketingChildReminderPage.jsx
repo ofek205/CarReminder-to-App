@@ -7,11 +7,13 @@ import {
   Settings, ShieldCheck, Smartphone,
 } from 'lucide-react';
 import { marketingEvent } from '@/lib/marketingEvents';
-import { appStoreUrl, googlePlayUrl } from '@/lib/storeLinks';
+import { googlePlayUrl } from '@/lib/storeLinks';
+import { faqJsonLd } from '@/lib/marketingSchema';
+import MarketingJsonLd from '@/components/MarketingJsonLd';
 
 const faqs = [
   ['האם זו מערכת למניעת שכחת ילדים ברכב?', 'Car Reminder היא אפליקציית תזכורת וכלי עזר נוסף. היא אינה חיישן ואינה יודעת אם יש ילד ברכב. בסיום הנסיעה היא מזכירה לכם לבדוק את המושב האחורי.'],
-  ['באילו מכשירים הפיצ׳ר זמין?', 'התזכורת זמינה באפליקציית Car Reminder ל-iPhone ול-Android.'],
+  ['באילו מכשירים הפיצ׳ר זמין?', 'התזכורת זמינה באפליקציית Car Reminder לאנדרואיד. באייפון היא עדיין לא זמינה.'],
   ['האם השימוש בתזכורת עולה כסף?', 'לא. תזכורת הבטיחות כלולה בחינם ב-Car Reminder ואינה דורשת רכישה נפרדת.'],
   ['האם צריך להתקין ציוד ברכב?', 'לא. צריך מערכת Bluetooth שהטלפון יכול להתחבר אליה. בוחרים באפליקציה את המכשיר המזווג של הרכב.'],
   ['מה קורה אם ה-Bluetooth או ההתראות כבויים?', 'מחוון המצב באפליקציה מציג שההגנה אינה פעילה ומסביר מה צריך לתקן. ללא Bluetooth והרשאת התראות לא ניתן לשלוח את התזכורת.'],
@@ -20,13 +22,8 @@ const faqs = [
 ];
 
 function PlatformLinks() {
-  const appleHref = appStoreUrl('page_cta');
   const googleHref = googlePlayUrl('page_cta');
   return <div className="cm-child-platform-links" data-link-location="page_cta" onClick={() => marketingEvent('store_click', 'child_reminder')} aria-label="הורדת Car Reminder">
-    <a href={appleHref} target="_blank" rel="noopener noreferrer">
-      <img src="/marketing/apple.svg" width="18" height="21" alt="" />
-      <span>App Store</span>
-    </a>
     <a href={googleHref} target="_blank" rel="noopener noreferrer">
       <img src="/marketing/google-play.svg" width="18" height="21" alt="" />
       <span>Google Play</span>
@@ -132,36 +129,17 @@ function AnimatedWalkthrough() {
 }
 
 export default function MarketingChildReminderPage() {
-  useEffect(() => {
-    const schema = document.createElement('script');
-    schema.id = 'cm-child-reminder-schema';
-    schema.type = 'application/ld+json';
-    schema.textContent = JSON.stringify({
-      '@context': 'https://schema.org',
-      '@graph': [
-        {
-          '@type': 'BreadcrumbList',
-          itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Car Reminder', item: '/website' },
-            { '@type': 'ListItem', position: 2, name: 'תזכורת ילד ברכב' },
-          ],
-        },
-        {
-          '@type': 'FAQPage',
-          mainEntity: faqs.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })),
-        },
-      ],
-    });
-    document.head.appendChild(schema);
-    return () => schema.remove();
-  }, []);
-
+  // The FAQPage below used to be injected from a useEffect together with a
+  // BreadcrumbList. renderToString does not run effects, so neither was in the
+  // prerendered HTML. The FAQ is now part of the tree; the breadcrumb comes
+  // from Marketing.jsx, which renders one for every product page.
   return <article className="cm-child-page">
+    <MarketingJsonLd data={faqJsonLd(faqs)} />
     <section className="cm-child-page-hero">
       <div className="cm-wrap cm-child-page-hero-grid">
         <div className="cm-child-page-copy">
           <Link className="cm-text-link" to="/website">חזרה לעמוד הראשי <ArrowLeft size={17} /></Link>
-          <span className="cm-kicker">כלי חינמי ל-iPhone ול-Android</span>
+          <span className="cm-kicker">כלי חינמי לאנדרואיד</span>
           <h1>אפליקציה חינמית לתזכורת{' '}<br /><em>ילדים ברכב.</em></h1>
           <p>Car Reminder מוסיפה הרגל קטן לסוף הנסיעה: כשהטלפון מתנתק מהרכב, מתקבלת תזכורת לבדוק את המושב האחורי. ההפעלה בחינם ואינה דורשת התקנת ציוד נוסף.</p>
           <div className="cm-child-page-actions"><a className="cm-button cm-gold" href="#how-it-works">איך מפעילים? <ArrowLeft size={17} /></a></div>
@@ -221,6 +199,6 @@ export default function MarketingChildReminderPage() {
       <div className="cm-wrap"><span className="cm-kicker">מקורות והמשך קריאה</span><h2>הרגלי בטיחות שכדאי לאמץ</h2><div><a href="https://me.health.gov.il/parenting/raising-children/safe-environment/outdoor-safety/child-unattended-car/" target="_blank" rel="noopener noreferrer">משרד הבריאות: מניעת שכחת ילדים ברכב <ExternalLink /></a><a href="https://www.nhtsa.gov/campaign/heatstroke" target="_blank" rel="noopener noreferrer">NHTSA: מניעת פגיעת חום בילדים ברכב <ExternalLink /></a><Link to="/website/test-insurance-reminders">תזכורות נוספות ב-Car Reminder <ArrowLeft /></Link></div></div>
     </section>
 
-    <section className="cm-child-final"><div className="cm-wrap"><Smartphone /><span className="cm-kicker">זמין ב-iPhone וב-Android</span><h2>מוסיפים עוד רגע של בדיקה{' '}<br />לסוף כל נסיעה.</h2><p>הפיצ׳ר כלול בחינם ב-Car Reminder.</p><PlatformLinks /><small>זמינות ההתראה תלויה בחיבור ובהרשאות המכשיר. תמיד בדקו את הרכב בעצמכם.</small></div></section>
+    <section className="cm-child-final"><div className="cm-wrap"><Smartphone /><span className="cm-kicker">זמין באנדרואיד</span><h2>מוסיפים עוד רגע של בדיקה{' '}<br />לסוף כל נסיעה.</h2><p>הפיצ׳ר כלול בחינם ב-Car Reminder.</p><PlatformLinks /><small>זמינות ההתראה תלויה בחיבור ובהרשאות המכשיר. תמיד בדקו את הרכב בעצמכם.</small></div></section>
   </article>;
 }
