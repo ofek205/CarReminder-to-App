@@ -59,6 +59,27 @@ function getSessionId() {
 //     non-native context (regular browser, older WebView, FB in-app).
 const NOISE_RE = /Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError|error loading dynamically imported module|Lock was stolen|was released because another request stole it|Lock broken by another request|webkit\.messageHandlers/i;
 
+// Automated email-link scanners (CefSharp / Microsoft Safe Links / Outlook
+// WebView) open reminder URLs, land on /Auth, and throw this COM automation
+// error while probing the page. `Id` increments per probe, so one scanner
+// session writes hundreds of unique messages around the nightly test-email
+// send and pages the admin as error_storm. Narrow on purpose: requiring
+// MethodName:update + ParamCount keeps unrelated "Object Not Found" failures
+// reportable. Observed 2026-12-17 / 12-21 / 12-27.
+const CEFSHARP_SCANNER_RE =
+  /Object Not Found Matching Id:\d+,\s*MethodName:update,\s*ParamCount:\d+/i;
+
+/**
+ * True when `message` is known telemetry noise and must not be written to
+ * localStorage, app_errors, or (via those rows) Telegram storm alerts.
+ * @param {unknown} message
+ * @returns {boolean}
+ */
+export function isNoiseError(message) {
+  const msg = String(message || '');
+  return NOISE_RE.test(msg) || CEFSHARP_SCANNER_RE.test(msg);
+}
+
 let flushTimer = null;
 
 function safeParse(str, fallback = []) {
@@ -163,7 +184,7 @@ function readCurrentUserId() {
  */
 export function reportError(type, error, extra) {
   const msg = error?.message || String(error);
-  if (NOISE_RE.test(msg)) return;
+  if (isNoiseError(msg)) return;
 
   // Developer-only routes (/dev/*, e.g. the /dev/components style guide) are
   // NOT real user flows. A stale cached bundle there can throw ReferenceErrors
