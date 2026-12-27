@@ -23,8 +23,8 @@
 //
 // AUTH
 //   Verify JWT: ON. Only a signed-in user can call this, and the function
-//   also checks that the Apple subject belongs to that user. Deploy
-//   without --no-verify-jwt.
+//   also checks that the Apple subject belongs to that user. Deploy with
+//   gateway JWT verification enabled.
 //
 // RESPONSE CONTRACT
 //   200            revoked.

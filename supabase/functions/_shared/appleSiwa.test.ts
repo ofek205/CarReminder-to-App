@@ -199,12 +199,22 @@ describe('appleSubjectsFromUser', () => {
     })).toEqual(['apple-sub']);
   });
 
-  it('falls back to user_metadata.sub for an Apple provider', () => {
+  it('ignores user-writable user_metadata even when it claims an Apple subject', () => {
     expect(appleSubjectsFromUser({
       identities: [],
       app_metadata: { provider: 'apple', providers: ['apple'] },
-      user_metadata: { sub: '001234.meta' },
-    })).toEqual(['001234.meta']);
+      user_metadata: { sub: '001234.meta', provider_id: '001234.meta' },
+    } as Parameters<typeof appleSubjectsFromUser>[0])).toEqual([]);
+  });
+
+  it('does not let user_metadata override or supplement the Apple identity subject', () => {
+    expect(appleSubjectsFromUser({
+      identities: [{
+        provider: 'apple',
+        identity_data: { sub: '001234.real' },
+      }],
+      user_metadata: { sub: '001234.forged', provider_id: '001234.forged' },
+    } as Parameters<typeof appleSubjectsFromUser>[0])).toEqual(['001234.real']);
   });
 
   it('reads the Apple sub from identity_data and ignores UUID identity ids', () => {
@@ -313,6 +323,42 @@ describe('exchangeAndRevoke', () => {
     });
     expect(result).toMatchObject({ ok: false, status: 403, error: 'token_mismatch' });
     expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails fast for a caller with no Apple identity, without signing or calling Apple', async () => {
+    const cfg = await cfgWithKey();
+    const fetchFn = vi.fn(async () => {
+      throw new Error('Apple must not be called without an Apple identity');
+    });
+    const result = await exchangeAndRevoke({
+      cfg,
+      authorizationCode: 'fresh-code',
+      appleSubjects: [],
+      fetchFn,
+    });
+    expect(result).toMatchObject({ ok: false, status: 403, error: 'not_apple_user' });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('passes an abort signal to both Apple requests', async () => {
+    const cfg = await cfgWithKey();
+    const fetchFn = vi.fn(async (url: string, init?: { signal?: AbortSignal }) => {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      if (url === APPLE_TOKEN_URL) {
+        return jsonResponse(200, {
+          refresh_token: 'refresh-1',
+          id_token: unsignedJwt({ sub: 'apple-sub' }),
+        });
+      }
+      return new Response('', { status: 200 });
+    });
+    await expect(exchangeAndRevoke({
+      cfg,
+      authorizationCode: 'fresh-code',
+      appleSubjects: ['apple-sub'],
+      fetchFn,
+    })).resolves.toEqual({ ok: true, tokenType: 'refresh_token' });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
   it('surfaces Apple token-exchange failures without calling revoke', async () => {

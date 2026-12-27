@@ -19,6 +19,8 @@ export const APPLE_TOKEN_URL = `${APPLE_AUD}/auth/token`;
 export const APPLE_REVOKE_URL = `${APPLE_AUD}/auth/revoke`;
 /** Apple allows up to 6 months. Five minutes covers two back-to-back calls. */
 export const CLIENT_SECRET_TTL_SEC = 300;
+/** Bound Apple token/revoke calls so a hung Apple request cannot stall delete. */
+export const APPLE_FETCH_TIMEOUT_MS = 10_000;
 
 export type AppleSiwaConfig = {
   teamId: string;
@@ -30,7 +32,12 @@ export type AppleSiwaConfig = {
 
 export type FetchLike = (
   input: string,
-  init?: { method?: string; headers?: Record<string, string>; body?: string },
+  init?: {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string;
+    signal?: AbortSignal;
+  },
 ) => Promise<Response>;
 
 /**
@@ -212,8 +219,6 @@ type IdentityLike = {
 
 type UserLike = {
   identities?: IdentityLike[] | null;
-  user_metadata?: { sub?: string; provider_id?: string } | null;
-  app_metadata?: { provider?: string; providers?: string[] } | null;
 } | null | undefined;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -225,6 +230,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * identity_data.provider_id. identity.id used to be that subject and is
  * now sometimes a UUID — a UUID is never an Apple `sub`, so it is ignored.
  * identity.user_id is the Supabase user id and is never used.
+ * user_metadata is user-writable and is never used for this binding.
  */
 export function appleSubjectsFromUser(user: UserLike): string[] {
   const out = new Set<string>();
@@ -242,14 +248,6 @@ export function appleSubjectsFromUser(user: UserLike): string[] {
     add(identity.id);
   }
 
-  const providers = [
-    user?.app_metadata?.provider,
-    ...(user?.app_metadata?.providers || []),
-  ];
-  if (providers.includes('apple')) {
-    add(user?.user_metadata?.sub);
-    add(user?.user_metadata?.provider_id);
-  }
   return [...out];
 }
 
@@ -275,13 +273,24 @@ export async function exchangeAndRevoke(opts: {
   fetchFn?: FetchLike;
   nowSec?: number;
 }): Promise<RevokeOutcome> {
+  if (opts.appleSubjects.length === 0) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'not_apple_user',
+      action: 'not_apple_user',
+    };
+  }
+
   const fetchFn = opts.fetchFn ?? (fetch as unknown as FetchLike);
   const clientSecret = await makeAppleClientSecret(opts.cfg, opts.nowSec);
+  const signal = AbortSignal.timeout(APPLE_FETCH_TIMEOUT_MS);
 
   const tokenRes = await fetchFn(APPLE_TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: tokenExchangeBody(opts.cfg, clientSecret, opts.authorizationCode),
+    signal,
   });
 
   const tokenBody = await tokenRes.json().catch(() => ({})) as {
@@ -316,14 +325,6 @@ export async function exchangeAndRevoke(opts: {
       action: 'no_apple_subject',
     };
   }
-  if (opts.appleSubjects.length === 0) {
-    return {
-      ok: false,
-      status: 403,
-      error: 'not_apple_user',
-      action: 'not_apple_user',
-    };
-  }
   if (!opts.appleSubjects.includes(appleSub)) {
     return {
       ok: false,
@@ -347,6 +348,7 @@ export async function exchangeAndRevoke(opts: {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: revokeBody(opts.cfg, clientSecret, picked.token, picked.hint),
+    signal: AbortSignal.timeout(APPLE_FETCH_TIMEOUT_MS),
   });
 
   if (!revokeRes.ok) {
