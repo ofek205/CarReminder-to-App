@@ -111,6 +111,9 @@ describe('marketing JSON-LD', () => {
       expect(faqJsonLd(faqPairs(withFaq.faq)).mainEntity.map(item => item.name)).toEqual(faqPairs(withFaq.faq).map(([question]) => question));
       expect(guideJsonLd(withFaq)['@graph'].map(node => node['@type'])).toEqual(['BreadcrumbList', 'Article']);
     }
+    const testReminder = guides.find(guide => guide.slug === 'test-reminder');
+    expect(faqPairs(testReminder.faq)).toHaveLength(3);
+    expect(faqJsonLd(faqPairs(testReminder.faq)).mainEntity.map(item => item.name)).toEqual(testReminder.faq.map(([question]) => question));
     for (const guide of guides.filter(item => !faqPairs(item.faq).length)) {
       expect(guide.faq).toBeUndefined();
       expect(guideJsonLd(guide)['@graph'].map(node => node['@type'])).toEqual(['BreadcrumbList', 'Article']);

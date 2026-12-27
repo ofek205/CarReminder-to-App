@@ -48,6 +48,18 @@ export async function writeMarketingDiscoveryFiles(output, origin, root) {
   }
 }
 
+/**
+ * Inline boot script for prerendered marketing pages.
+ *
+ * The SPA bundle is deferred until LCP, a pointer, or a key. Until React
+ * hydrates, a native submit would reload the page. The homepage plate form
+ * already survives that window; the test-reminder validity form has to as
+ * well, without putting the plate on the URL.
+ */
+export function buildMarketingDeferSpaLoader(entrySrc, preloads = []) {
+  return `(function(){var started=false;function load(){if(started)return;started=true;${preloads.map(href => `var p=document.createElement('link');p.rel='modulepreload';p.href=${JSON.stringify(href)};p.crossOrigin='';document.head.appendChild(p);`).join('')}var s=document.createElement('script');s.type='module';s.crossOrigin='';s.src=${JSON.stringify(entrySrc)};document.body.appendChild(s);}function afterLcp(){if(started)return;if(typeof requestIdleCallback==='function')requestIdleCallback(load,{timeout:1200});else setTimeout(load,1);}try{var po=new PerformanceObserver(function(list){if(list.getEntries().length){try{po.disconnect();}catch(e){}afterLcp();}});po.observe({type:'largest-contentful-paint',buffered:true});}catch(e){}setTimeout(afterLcp,2500);['pointerdown','keydown'].forEach(function(ev){window.addEventListener(ev,load,{once:true,capture:true});});document.addEventListener('click',function(ev){var t=ev.target;if(!t||!t.closest)return;var btn=t.closest('.cm-menu-toggle');if(btn){var nav=document.getElementById('cm-navigation');if(nav){var open=!nav.classList.contains('is-open');nav.classList.toggle('is-open',open);btn.setAttribute('aria-expanded',open?'true':'false');}}});document.addEventListener('input',function(ev){var t=ev.target;if(!t||t.id!=='cm-test-plate')return;window.__crTestCheckDraft=String(t.value||'');},true);document.addEventListener('submit',function(ev){var form=ev.target;if(!form||!form.classList)return;if(window.__crMarketingHydrated)return;if(form.classList.contains('cm-check-form')){ev.preventDefault();load();var input=form.querySelector('#cm-plate');var plate=String(input&&input.value||'').replace(/[^0-9]/g,'');if(plate.length<4||plate.length>8)return;try{sessionStorage.setItem('vehicle_quick_check_prefill_plate',plate);}catch(e){}location.assign('/website/vehicle-check');return;}if(!form.classList.contains('cm-test-check-form'))return;ev.preventDefault();load();var testInput=form.querySelector('#cm-test-plate');window.__crTestCheckDraft=String(testInput&&testInput.value||'');window.__crTestCheckPending=true;},true);})();`;
+}
+
 function deferMarketingSpa(html) {
   const entry = html.match(/<script type="module"[^>]*src="(\/assets\/index-[^"]+\.js)"[^>]*><\/script>/);
   if (!entry) throw new Error('Marketing HTML is missing the SPA entry script');
@@ -55,7 +67,7 @@ function deferMarketingSpa(html) {
   let next = html
     .replace(/<script type="module"[^>]*src="\/assets\/index-[^"]+\.js"[^>]*><\/script>/, '')
     .replace(/<link rel="modulepreload"[^>]*>/g, '');
-  const loader = `<script data-cr-defer-spa>(function(){var started=false;function load(){if(started)return;started=true;${preloads.map(href => `var p=document.createElement('link');p.rel='modulepreload';p.href=${JSON.stringify(href)};p.crossOrigin='';document.head.appendChild(p);`).join('')}var s=document.createElement('script');s.type='module';s.crossOrigin='';s.src=${JSON.stringify(entry[1])};document.body.appendChild(s);}function afterLcp(){if(started)return;if(typeof requestIdleCallback==='function')requestIdleCallback(load,{timeout:1200});else setTimeout(load,1);}try{var po=new PerformanceObserver(function(list){if(list.getEntries().length){try{po.disconnect();}catch(e){}afterLcp();}});po.observe({type:'largest-contentful-paint',buffered:true});}catch(e){}setTimeout(afterLcp,2500);['pointerdown','keydown'].forEach(function(ev){window.addEventListener(ev,load,{once:true,capture:true});});document.addEventListener('click',function(ev){var t=ev.target;if(!t||!t.closest)return;var btn=t.closest('.cm-menu-toggle');if(btn){var nav=document.getElementById('cm-navigation');if(nav){var open=!nav.classList.contains('is-open');nav.classList.toggle('is-open',open);btn.setAttribute('aria-expanded',open?'true':'false');}}});document.addEventListener('submit',function(ev){var form=ev.target;if(!form||!form.classList||!form.classList.contains('cm-check-form'))return;if(window.__crMarketingHydrated)return;ev.preventDefault();load();var input=form.querySelector('#cm-plate');var plate=String(input&&input.value||'').replace(/[^0-9]/g,'');if(plate.length<4||plate.length>8)return;try{sessionStorage.setItem('vehicle_quick_check_prefill_plate',plate);}catch(e){}location.assign('/website/vehicle-check');},true);})();</script>`;
+  const loader = `<script data-cr-defer-spa>${buildMarketingDeferSpaLoader(entry[1], preloads)}</script>`;
   if (!next.includes('</body>')) throw new Error('Marketing HTML has no </body> for the deferred SPA loader');
   return next.replace('</body>', `${loader}\n</body>`);
 }

@@ -260,6 +260,28 @@ assert.ok(homeHtml.includes('rel="preload"') && homeHtml.includes('rubik-hebrew-
 assert.ok(homeHtml.includes('rubik-hebrew-700-normal-'), 'homepage preloads Hebrew Rubik 700');
 assert.ok(homeHtml.includes('data-cr-defer-spa'), 'homepage defers the SPA bundle until after LCP');
 assert.ok(!/<script type="module"[^>]*src="\/assets\/index-/.test(homeHtml), 'homepage does not start the SPA bundle in the first HTML');
+assert.ok(homeHtml.includes('cm-check-form'), 'homepage defer script still intercepts the plate form');
+const testReminderHtml = pages.get('/website/guides/test-reminder');
+assert.ok(testReminderHtml.includes('cm-test-check-form'), 'test reminder prerender includes the validity form');
+assert.ok(testReminderHtml.includes('data-cr-defer-spa'), 'test reminder defers the SPA bundle until after LCP');
+assert.ok(testReminderHtml.includes('__crTestCheckPending'), 'test reminder holds a pre-hydration submit until React hydrates');
+assert.ok(testReminderHtml.includes('__crTestCheckDraft'), 'test reminder preserves the typed plate across hydration');
+assert.ok(testReminderHtml.includes('id="cm-test-plate"'), 'test reminder plate field is in the initial HTML');
+assert.ok(!/<script type="module"[^>]*src="\/assets\/index-/.test(testReminderHtml), 'test reminder does not start the SPA bundle in the first HTML');
+assert.ok(!testReminderHtml.includes('cm-test-faq'), 'test reminder does not keep a second FAQ block beside the shared guide FAQ');
+
+function faqPageCount(html) {
+  return jsonLd(html).flatMap(block => Array.isArray(block['@graph']) ? block['@graph'] : [block]).filter(node => node['@type'] === 'FAQPage').length;
+}
+function visibleFaqCount(html) {
+  return (html.match(/<section class="cm-section cm-faq"/g) || []).length;
+}
+for (const route of ['/website/guides/test-reminder', '/website/guides/maintenance-log', '/website/accident-documentation']) {
+  const html = pages.get(route);
+  assert.equal(faqPageCount(html), 1, `${route}: exactly one FAQPage JSON-LD block`);
+  assert.equal(visibleFaqCount(html), 1, `${route}: exactly one visible FAQ section`);
+  assert.equal((html.match(/<h2>שאלות נפוצות<\/h2>/g) || []).length, 1, `${route}: exactly one visible FAQ heading`);
+}
 assert.ok(!homeHtml.includes('/marketing/hero-harley.webp'), 'later hero slides are not in the first HTML');
 await fs.access(path.join('dist', 'marketing/hero-land-cruiser-390.webp'));
 await fs.access(path.join('dist', 'marketing/hero-land-cruiser-800.webp'));
