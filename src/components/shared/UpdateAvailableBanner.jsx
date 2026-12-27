@@ -1,39 +1,220 @@
 import React, { useEffect, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, X } from 'lucide-react';
 import useUpdateAvailable, { snoozeUpdateBanner } from '@/hooks/useUpdateAvailable';
-import { C } from '@/lib/designTokens';
+import ReleaseHighlightList from '@/components/shared/ReleaseHighlightList';
+import {
+  UPDATE_AVAILABLE_COPY,
+  storeUpdateCta,
+} from '@/lib/releasePopupCopy';
+import { UPDATE_POPUP_FONT, UPDATE_POPUP_THEME as T } from '@/components/shared/updatePopupTheme';
 
 /**
- * UpdateAvailableBanner — centered popup telling native users a newer
+ * UpdateAvailableBanner: centered popup telling native users a newer
  * version is available in the store.
  *
- * Sister to AppUpdateGate. AppUpdateGate is the *hard* full-screen
+ * Sister to AppUpdateGate. AppUpdateGate is the hard full-screen
  * block when the installed version is below `*_min_version`. This
- * popup is the *soft* nudge when the installed version is below
- * `*_latest_version` — admin-controlled remotely, dismissible,
+ * popup is the soft nudge when the installed version is below
+ * `*_latest_version`. Admin-controlled remotely, dismissible,
  * snoozable.
  *
  * UX:
- *   • Placement     : centered modal with backdrop overlay
- *   • First show    : 2.5s after boot (handled in the hook)
- *   • Snooze        : 3 days after dismissal
- *   • Re-show       : only on wall-clock snooze expiry
- *   • Visual weight : prominent — matches AppUpdateGate palette,
- *                     but dismissible (not a hard block)
- *   • Web           : never renders (useUpdateAvailable returns
- *                     show:false on Capacitor.isNative === false)
+ *   Placement     : centered modal with backdrop overlay
+ *   First show    : 2.5s after boot (handled in the hook)
+ *   Snooze        : 3 days after dismissal
+ *   Re-show       : only on wall-clock snooze expiry
+ *   Visual weight : prominent, dismissible (not a hard block)
+ *   Web           : never renders (useUpdateAvailable returns
+ *                   show:false on Capacitor.isNative === false)
  */
+export function UpdateAvailableDialog({
+  currentVersion,
+  latestVersion,
+  storeUrl: _storeUrl,
+  platform,
+  onSnooze,
+  onUpdate,
+  animIn = true,
+}) {
+  const storeName = platform === 'ios' ? 'App Store' : 'Google Play';
+
+  return (
+    <div
+      dir="rtl"
+      role="dialog"
+      aria-modal="true"
+      aria-label={UPDATE_AVAILABLE_COPY.ariaLabel}
+      className="fixed inset-0 z-[10000] flex items-center justify-center p-4"
+      style={{
+        background: animIn ? T.overlay : 'rgba(20, 38, 26, 0)',
+        transition: 'background 300ms ease-out',
+        fontFamily: UPDATE_POPUP_FONT,
+      }}
+      onClick={onSnooze}
+    >
+      <div
+        className="max-w-sm w-full"
+        style={{
+          maxHeight: 'calc(100dvh - 24px)',
+          transform: animIn ? 'scale(1) translateY(0)' : 'scale(0.92) translateY(24px)',
+          opacity: animIn ? 1 : 0,
+          transition: animIn
+            ? 'transform 350ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 300ms ease-out'
+            : 'transform 200ms ease-in, opacity 200ms ease-in',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div
+          className="rounded-3xl overflow-hidden flex flex-col"
+          style={{
+            background: T.card,
+            boxShadow: '0 24px 48px -12px rgba(20,38,26,0.22)',
+            maxHeight: 'calc(100dvh - 24px)',
+          }}
+        >
+          <div className="relative px-5 pt-5 pb-4" style={{ background: T.softGreen }}>
+            <button
+              type="button"
+              onClick={onSnooze}
+              aria-label={UPDATE_AVAILABLE_COPY.closeAria}
+              className="absolute top-3 end-3 flex items-center justify-center rounded-xl"
+              style={{
+                width: 44,
+                height: 44,
+                background: T.card,
+                color: T.ink,
+                border: `1px solid ${T.hairline}`,
+              }}
+            >
+              <X className="w-5 h-5" strokeWidth={2.2} />
+            </button>
+
+            <div className="flex justify-center">
+              <div
+                className="flex items-center justify-center"
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: 18,
+                  background: T.primary,
+                }}
+              >
+                <Sparkles size={28} strokeWidth={2.2} color={T.primaryText} />
+              </div>
+            </div>
+
+            <p
+              className="text-center mt-3 text-[13px] font-bold"
+              style={{ color: T.darkGreen }}
+            >
+              {UPDATE_AVAILABLE_COPY.eyebrow}
+            </p>
+            <h2
+              className="text-xl font-extrabold text-center mt-1 px-10"
+              style={{ color: T.ink }}
+            >
+              {UPDATE_AVAILABLE_COPY.title}
+            </h2>
+            <p
+              className="text-sm text-center leading-relaxed mt-2 px-2"
+              style={{ color: T.darkGreen }}
+            >
+              {UPDATE_AVAILABLE_COPY.subtitle}
+            </p>
+          </div>
+
+          <div className="px-5 pt-4 overflow-y-auto">
+            {latestVersion && currentVersion && (
+              <div
+                className="rounded-2xl p-3 mb-4 text-center"
+                style={{
+                  background: T.canvas,
+                  border: `1px solid ${T.hairline}`,
+                }}
+              >
+                <div className="flex items-center justify-around text-xs">
+                  <div>
+                    <p className="text-[12px] font-bold" style={{ color: T.secondary }}>
+                      {UPDATE_AVAILABLE_COPY.currentVersionLabel}
+                    </p>
+                    <p
+                      className="font-extrabold tabular-nums mt-1"
+                      style={{ color: T.ink, fontSize: '1rem' }}
+                      dir="ltr"
+                    >
+                      {currentVersion}
+                    </p>
+                  </div>
+                  <div
+                    className="text-[12px] font-bold px-2 py-1 rounded-full"
+                    style={{ background: T.yellow, color: T.ink }}
+                  >
+                    חדש
+                  </div>
+                  <div>
+                    <p className="text-[12px] font-bold" style={{ color: T.secondary }}>
+                      {UPDATE_AVAILABLE_COPY.latestVersionLabel}
+                    </p>
+                    <p
+                      className="font-extrabold tabular-nums mt-1"
+                      style={{ color: T.primary, fontSize: '1rem' }}
+                      dir="ltr"
+                    >
+                      {latestVersion}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <ReleaseHighlightList />
+          </div>
+
+          <div className="px-5 pt-3 pb-5" style={{ background: T.card }}>
+            <button
+              type="button"
+              onClick={onUpdate}
+              className="w-full rounded-2xl font-bold text-center transition-all active:scale-[0.98]"
+              style={{
+                minHeight: 48,
+                height: 52,
+                background: T.primary,
+                color: T.primaryText,
+                fontSize: 16,
+              }}
+            >
+              {storeUpdateCta(storeName)}
+            </button>
+
+            <button
+              type="button"
+              onClick={onSnooze}
+              className="w-full mt-2 rounded-2xl text-center text-sm font-bold"
+              style={{
+                minHeight: 44,
+                height: 48,
+                color: T.darkGreen,
+                background: T.softGreen,
+              }}
+            >
+              {UPDATE_AVAILABLE_COPY.dismiss}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function UpdateAvailableBanner() {
   const { show, currentVersion, latestVersion, storeUrl, platform } = useUpdateAvailable();
 
-  // Local state for enter/exit animation.
   const [visible, setVisible] = useState(false);
   const [animIn, setAnimIn] = useState(false);
 
   useEffect(() => {
     if (show) {
       setVisible(true);
-      // Trigger enter animation on next frame.
       requestAnimationFrame(() => requestAnimationFrame(() => setAnimIn(true)));
     } else {
       setAnimIn(false);
@@ -44,11 +225,14 @@ export default function UpdateAvailableBanner() {
 
   if (!visible) return null;
 
-  const storeName = platform === 'ios' ? 'App Store' : 'Google Play';
+  const closeWithAnimation = () => {
+    setAnimIn(false);
+    setTimeout(() => setVisible(false), 250);
+  };
 
   const handleSnooze = () => {
     snoozeUpdateBanner();
-    setAnimIn(false);
+    closeWithAnimation();
   };
 
   const handleUpdate = () => {
@@ -58,121 +242,18 @@ export default function UpdateAvailableBanner() {
     } catch {
       window.location.href = storeUrl;
     }
-    setAnimIn(false);
+    closeWithAnimation();
   };
 
   return (
-    <div
-      dir="rtl"
-      role="dialog"
-      aria-modal="true"
-      aria-label="עדכון גרסה זמין"
-      className="fixed inset-0 z-[10000] flex items-center justify-center p-6"
-      style={{
-        background: animIn
-          ? 'rgba(15, 40, 28, 0.45)'
-          : 'rgba(15, 40, 28, 0)',
-        transition: 'background 300ms ease-out',
-      }}
-      onClick={handleSnooze}
-    >
-      <div
-        className="max-w-sm w-full"
-        style={{
-          transform: animIn ? 'scale(1) translateY(0)' : 'scale(0.92) translateY(24px)',
-          opacity: animIn ? 1 : 0,
-          transition: animIn
-            ? 'transform 350ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 300ms ease-out'
-            : 'transform 200ms ease-in, opacity 200ms ease-in',
-        }}
-        onClick={e => e.stopPropagation()}
-      >
-        <div
-          className="rounded-2xl overflow-hidden p-6"
-          style={{
-            background: '#FFFFFF',
-            boxShadow: '0 24px 48px -12px rgba(15,40,28,0.22), 0 8px 16px rgba(15,40,28,0.10)',
-          }}
-        >
-          {/* Icon */}
-          <div className="flex justify-center mb-5">
-            <div
-              className="w-16 h-16 rounded-2xl flex items-center justify-center"
-              style={{
-                background: `linear-gradient(135deg, ${C.successDark} 0%, ${C.successBright} 80%, ${C.successMid} 100%)`,
-                boxShadow: '0 12px 28px -8px rgba(16,185,129,0.4)',
-              }}
-            >
-              <Sparkles size={30} strokeWidth={2.5} color="#FFFFFF" />
-            </div>
-          </div>
-
-          <h2
-            className="text-xl font-extrabold text-center mb-2"
-            style={{ color: C.primaryDark, letterSpacing: '-0.02em' }}
-          >
-            גרסה חדשה זמינה!
-          </h2>
-          <p className="text-sm text-center leading-relaxed mb-1" style={{ color: C.textAlt }}>
-            שדרגו לגרסה האחרונה כדי ליהנות משיפורים וכלים חדשים.
-          </p>
-
-          {/* Version comparison */}
-          {latestVersion && currentVersion && (
-            <div
-              className="rounded-xl p-3 my-4 text-center"
-              style={{
-                background: C.bgSubtle,
-                border: `1px solid ${C.bgSage}`,
-              }}
-            >
-              <div className="flex items-center justify-around text-xs">
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider font-bold" style={{ color: C.gray400 }}>
-                    הגרסה שלך
-                  </p>
-                  <p className="font-extrabold tabular-nums mt-1" style={{ color: C.gray500, fontSize: '1rem' }} dir="ltr">
-                    {currentVersion}
-                  </p>
-                </div>
-                <div className="text-lg" style={{ color: C.gray300 }}>→</div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider font-bold" style={{ color: C.gray400 }}>
-                    חדשה
-                  </p>
-                  <p className="font-extrabold tabular-nums mt-1" style={{ color: C.successDark, fontSize: '1rem' }} dir="ltr">
-                    {latestVersion}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Primary CTA */}
-          <button
-            type="button"
-            onClick={handleUpdate}
-            className="w-full py-3.5 rounded-2xl font-bold text-center transition-all active:scale-[0.98]"
-            style={{
-              background: `linear-gradient(135deg, ${C.successDark} 0%, ${C.successBright} 80%, ${C.successMid} 100%)`,
-              color: '#FFFFFF',
-              boxShadow: '0 8px 20px rgba(16,185,129,0.32), 0 2px 6px rgba(16,185,129,0.18)',
-            }}
-          >
-            עדכן ב-{storeName}
-          </button>
-
-          {/* Dismiss */}
-          <button
-            type="button"
-            onClick={handleSnooze}
-            className="w-full mt-2 py-3 rounded-2xl text-center text-sm font-bold transition-colors"
-            style={{ color: C.gray400 }}
-          >
-            אחר כך
-          </button>
-        </div>
-      </div>
-    </div>
+    <UpdateAvailableDialog
+      currentVersion={currentVersion}
+      latestVersion={latestVersion}
+      storeUrl={storeUrl}
+      platform={platform}
+      onSnooze={handleSnooze}
+      onUpdate={handleUpdate}
+      animIn={animIn}
+    />
   );
 }
