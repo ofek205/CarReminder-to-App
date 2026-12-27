@@ -186,14 +186,15 @@ function VehicleCheckHero({ plate, onPlateChange, onSubmit, submitting, compact 
   return (
     <section
       className={`rounded-3xl border bg-white text-center mb-4 ${compact ? 'p-4' : 'p-5 sm:p-6'}`}
-      style={{ borderColor: '#E2E8E2', boxShadow: '0 4px 16px rgba(45,82,51,0.06)' }}
+      style={{ borderColor: C.border, boxShadow: `0 4px 16px ${C.primary}0F` }}
       dir="rtl"
     >
       {/* Pill badge */}
       <div
-        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E8F2EA] text-[#2D5233] font-bold ${
+        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold ${
           compact ? 'text-[10px] mb-2' : 'text-[11px] sm:text-xs mb-3'
         }`}
+        style={{ background: C.light, color: C.primary }}
       >
         <Sparkles className={compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
         בדיקה חכמה תוך שניות
@@ -201,18 +202,20 @@ function VehicleCheckHero({ plate, onPlateChange, onSubmit, submitting, compact 
 
       {/* Heading */}
       <h2
-        className={`font-bold text-[#1C2E20] leading-tight mb-1.5 ${
+        className={`font-bold leading-tight mb-1.5 ${
           compact ? 'text-lg' : 'text-xl sm:text-2xl'
         }`}
+        style={{ color: C.text }}
       >
         בדיקת רכב לפי מספר רישוי
       </h2>
 
       {/* Subtitle */}
       <p
-        className={`text-gray-500 leading-relaxed mx-auto max-w-md ${
+        className={`leading-relaxed mx-auto max-w-md ${
           compact ? 'text-[11px] mb-3' : 'text-xs sm:text-sm mb-4'
         }`}
+        style={{ color: C.muted }}
       >
         הזן מספר רישוי וקבל סיכום מובנה, תובנות ומפרט טכני.
       </p>
@@ -233,8 +236,8 @@ function VehicleCheckHero({ plate, onPlateChange, onSubmit, submitting, compact 
           disabled={disabled}
           aria-label={plateReady ? 'בדוק רכב' : 'הזן 4 עד 8 ספרות לבדיקה'}
           title={plateReady ? '' : 'הזן 4 עד 8 ספרות לבדיקה'}
-          className="h-10 rounded-xl px-4 font-bold text-white bg-[#2D5233] hover:bg-[#1E3D24] transition-colors disabled:opacity-60 active:scale-[0.99] flex items-center justify-center gap-2 shrink-0 text-sm"
-          style={{ boxShadow: '0 4px 12px rgba(45,82,51,0.18)' }}
+          className="h-11 rounded-xl px-4 font-bold transition-colors disabled:opacity-60 active:scale-[0.99] flex items-center justify-center gap-2 shrink-0 text-sm"
+          style={{ background: C.primary, color: C.card, boxShadow: `0 4px 12px ${C.primary}2E` }}
         >
           <Search className="w-4 h-4" />
           {submitting ? 'מעביר...' : 'בדוק רכב'}
@@ -344,8 +347,8 @@ function VehicleCard({ vehicle, isDemo, isGuestVehicle }) {
                     e.stopPropagation();
                     setShareDialogOpen(true);
                   }}
-                  className="h-8 px-2.5 rounded-xl flex items-center gap-1.5 transition-all active:scale-95 backdrop-blur-md"
-                  style={{ background: C.warnIcon, color: '#fff', boxShadow: '0 4px 12px rgba(245,158,11,0.45)' }}
+                  className="min-h-[44px] px-2.5 rounded-xl flex items-center gap-1.5 transition-all active:scale-95 backdrop-blur-md"
+                  style={{ background: C.yellow, color: C.primaryDark, boxShadow: `0 4px 12px ${C.yellow}73` }}
                   aria-label="שתף את כלי התחבורה"
                   title="שיתוף">
                   <Share2 className="w-3.5 h-3.5" />
@@ -430,7 +433,7 @@ function InfoTile({ icon: Icon, label, value, status }) {
   const isWarn = status === 'warn';
   const bg = isOk ? C.greenDark : isWarn ? C.warnDark : C.errorDark;
   const lightBg = isOk ? C.successBg : isWarn ? C.warnBg : C.errorBg;
-  const color = isOk ? '#fff' : '#fff';
+  const color = C.card;
 
   return (
     <div className="flex-1 rounded-3xl p-4 flex flex-col gap-3 relative overflow-hidden"
@@ -541,7 +544,7 @@ function StatusSummary({ vehicles }) {
 
   return (
     <>
-      <p className="text-[11px] font-bold text-gray-500 mb-2" dir="rtl" style={{ letterSpacing: '0.05em' }}>
+      <p className="text-[11px] font-bold mb-2" dir="rtl" style={{ letterSpacing: '0.05em', color: C.muted }}>
         סטטוס רכבים
       </p>
       <div className="grid grid-cols-3 gap-2.5 mb-5" dir="rtl">
@@ -622,7 +625,7 @@ function StatusDrilldownDialog({ open, status, rows, onClose }) {
           <Icon className="w-5 h-5 shrink-0" style={{ color: meta.color }} />
           <p className="font-bold text-[15px] leading-tight" style={{ color: meta.color }}>{meta.title}</p>
           <span className="mr-auto text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0"
-            style={{ color: meta.color, background: '#fff' }}>
+            style={{ color: meta.color, background: C.card }}>
             {rows.length}
           </span>
         </div>
@@ -630,7 +633,7 @@ function StatusDrilldownDialog({ open, status, rows, onClose }) {
         {/* List */}
         <div className="divide-y divide-gray-100">
           {rows.length === 0 && (
-            <p className="px-4 py-8 text-center text-xs text-gray-400">אין רכבים במצב זה</p>
+            <p className="px-4 py-8 text-center text-xs" style={{ color: C.muted }}>אין רכבים במצב זה</p>
           )}
           {rows.map(({ vehicle, reasons }) => {
             const r = filteredReasons({ reasons });
@@ -644,7 +647,7 @@ function StatusDrilldownDialog({ open, status, rows, onClose }) {
                 <div className="flex-1 min-w-0">
                   <p className="font-bold text-sm text-gray-900 truncate">{title}</p>
                   {vehicle.license_plate && (
-                    <p className="text-[11px] text-gray-400 font-mono mt-0.5" dir="ltr">{vehicle.license_plate}</p>
+                    <p className="text-[11px] font-mono mt-0.5" style={{ color: C.muted }} dir="ltr">{vehicle.license_plate}</p>
                   )}
                   <div className="mt-1 space-y-0.5">
                     {r.length === 0
@@ -658,7 +661,7 @@ function StatusDrilldownDialog({ open, status, rows, onClose }) {
                     }
                   </div>
                 </div>
-                <ChevronLeft className="w-4 h-4 text-gray-400 shrink-0" />
+                <ChevronLeft className="w-4 h-4 shrink-0" style={{ color: C.muted }} />
               </Link>
             );
           })}
@@ -806,9 +809,9 @@ function VehicleRow({ vehicle }) {
                 }[missingFields[0]] || '';
                 navigate(`${createPageUrl('EditVehicle')}?id=${vehicle.id}&field=${encodeURIComponent(fieldParam)}`);
               }}
-              className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full hover:bg-orange-100 transition-colors"
+              className="inline-flex items-center gap-1 mt-1.5 px-2 min-h-[44px] rounded-full hover:bg-orange-100 transition-colors"
               title={`חסר: ${missingFields.join(', ')}. לחץ להשלמה`}
-              style={{ background: C.orangeBg, border: '1px solid #FFEDD5' }}>
+              style={{ background: C.orangeBg, border: `1px solid ${C.warnBorder}` }}>
               <AlertCircle className="w-3 h-3 shrink-0" style={{ color: C.orange }} aria-hidden="true" />
               <span className="text-[10px] font-bold" style={{ color: C.orange }}>
                 {missingFields.length <= 2
@@ -1258,7 +1261,7 @@ export default function Dashboard() {
         {[0, 1, 2].map(i => (
           <div key={i}
             className="mb-3 rounded-2xl overflow-hidden animate-pulse"
-            style={{ background: '#FFFFFF', border: `1px solid ${C.gray200}` }}
+            style={{ background: C.card, border: `1px solid ${C.gray200}` }}
             aria-hidden="true"
           >
             <div className="flex items-center gap-3 p-4">
@@ -1458,7 +1461,8 @@ export default function Dashboard() {
         <p className="text-sm text-gray-600 mb-3">לא הצלחנו לטעון את הרכבים. בדקי את החיבור ונסי שוב.</p>
         <button
           onClick={() => refetchVehicles()}
-          className="text-sm font-bold text-[#2D5233] underline underline-offset-2"
+          className="text-sm font-bold underline underline-offset-2"
+          style={{ color: C.primary }}
         >
           נסה שוב
         </button>
@@ -1490,7 +1494,7 @@ export default function Dashboard() {
         {[0, 1, 2].map(i => (
           <div key={i}
             className="mb-3 rounded-2xl overflow-hidden animate-pulse"
-            style={{ background: '#FFFFFF', border: `1px solid ${C.gray200}` }}
+            style={{ background: C.card, border: `1px solid ${C.gray200}` }}
             aria-hidden="true"
           >
             <div className="flex items-center gap-3 p-4">
@@ -1658,7 +1662,7 @@ export default function Dashboard() {
                 placeholder="חפש רכב / מספר רישוי..."
                 dir="rtl"
                 className="w-full h-10 pr-9 pl-3 rounded-xl border text-sm font-medium outline-none transition-all focus:ring-2"
-                style={{ background: '#fff', borderColor: C.border, color: C.text, '--tw-ring-color': C.primary }}
+                style={{ background: C.card, borderColor: C.border, color: C.text, '--tw-ring-color': C.primary }}
               />
               {searchQuery && (
                 <button onClick={() => setSearchQuery('')}
@@ -1669,7 +1673,7 @@ export default function Dashboard() {
               )}
             </div>
             <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="w-[110px] h-10 rounded-xl text-xs font-bold shrink-0"
+              <SelectTrigger className="w-[110px] h-11 rounded-xl text-xs font-bold shrink-0"
                 style={{ borderColor: C.border, color: C.text }}>
                 <ArrowUpDown className="w-3.5 h-3.5 shrink-0" style={{ color: C.muted }} />
                 <SelectValue />
@@ -1745,7 +1749,7 @@ export default function Dashboard() {
             <RoadsideHelpCard />
             <Popover>
               <PopoverTrigger asChild>
-                <button type="button" aria-label="מה זה ידידים?" className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full" style={{ color: C.primary, background: '#F0F4F1' }}>
+                <button type="button" aria-label="מה זה ידידים?" className="shrink-0 w-11 h-11 flex items-center justify-center rounded-full" style={{ color: C.primary, background: C.light }}>
                   <HelpCircle className="w-4 h-4" />
                 </button>
               </PopoverTrigger>

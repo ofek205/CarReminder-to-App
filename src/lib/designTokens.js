@@ -18,33 +18,33 @@ const _shared = {
   gray200:  '#E5E7EB',      // border, divider
   gray300:  '#D1D5DB',      // disabled border
   gray400:  '#9CA3AF',      // placeholder, disabled text
-  gray500:  '#6B7280',      // secondary text
+  gray500:  '#5F6F63',      // secondary text (AA on white and canvas)
   gray700:  '#374151',      // strong secondary text
   gray800:  '#1F2937',      // near-black text
 
   // Error (red)
-  error:      '#DC2626',
-  errorDark:  '#991B1B',     // text on error bg
-  errorBg:    '#FEF2F2',     // red-50, subtle bg
-  errorLight: '#FEE2E2',     // red-100, badge/stripe bg
-  errorBorder:'#FECACA',     // red-200, border
+  error:      '#B3261E',
+  errorDark:  '#8C1D18',     // text on error bg
+  errorBg:    '#FDE7E5',     // danger bg
+  errorLight: '#F8D0CD',     // badge/stripe bg
+  errorBorder:'#F0B0AB',     // border
 
   // Warning (amber)
-  warn:       '#D97706',
-  warnDark:   '#92400E',     // text on warning bg
-  warnMid:    '#B45309',     // amber-700, sub-labels on warn bg
-  warnIcon:   '#F59E0B',     // amber-500, icon/accent
-  warnBg:     '#FEF3C7',     // amber-100, badge bg
-  warnBorder: '#FDE68A',     // amber-200, border
+  warn:       '#7A5200',
+  warnDark:   '#7A5200',     // text on warning bg
+  warnMid:    '#7A5200',     // sub-labels on warn bg
+  warnIcon:   '#F2C230',     // logo yellow, icon/accent
+  warnBg:     '#FFF3D1',     // badge bg
+  warnBorder: '#F0D48A',     // border
   warnSubtle: '#FFFBEB',     // amber-50, full-screen bg
 
   // Success (emerald)
-  successBright: '#10B981',  // emerald-500, live badges
-  successDark:   '#065F46',  // emerald-800, text on success bg
-  successMid:    '#34D399',  // emerald-400, highlight
-  successLight:  '#D1FAE5',  // emerald-100, badge bg
-  successLighter:'#A7F3D0',  // emerald-200, softer
-  successSubtle: '#ECFDF5',  // emerald-50, full-screen bg
+  successBright: '#2E9E48',  // vivid brand, live badges / large surfaces
+  successDark:   '#176B32',  // text on success bg
+  successMid:    '#2E9E48',  // highlight
+  successLight:  '#E3F2E6',  // badge bg
+  successLighter:'#C5E0CB',  // softer
+  successSubtle: '#F4F7F3',  // canvas, full-screen bg
 
   // Info (blue)
   info:       '#3B82F6',     // blue-500
@@ -62,35 +62,40 @@ export const C = {
   ..._shared,
 
   // ── Core brand ────────────────────────────────────────
-  bg:        '#FFFFFF',
-  primary:   '#2D5233',
-  accent:    '#3A6B42',
-  light:     '#E8F2EA',
-  grad:      'linear-gradient(135deg, #2D5233 0%, #3A6B42 100%)',
-  yellow:    '#FFBF00',
-  yellowSoft:'#FFF8E1',
+  bg:        '#F4F7F3',
+  primary:   '#1F7A3A',
+  accent:    '#2E9E48',     // vivid: icons and large surfaces only
+  light:     '#E3F2E6',
+  grad:      'linear-gradient(135deg, #0F3D22 0%, #1F7A3A 100%)',
+  yellow:    '#F2C230',
+  yellowSoft:'#FFF3D1',
   card:      '#FFFFFF',
-  muted:     '#7A8A7C',
-  border:    '#D8E5D9',
-  text:      '#1C2E20',
+  muted:     '#5F6F63',
+  border:    '#C5E0CB',
+  text:      '#14261A',
 
   // ── Brand green depths ────────────────────────────────
-  primaryDark:  '#0B2912',   // hero bg, drawer header
-  textAlt:      '#4B5D52',   // secondary green text (olive)
-  mutedAlt:     '#6B7C72',   // softer green-gray muted
-  borderAlt:    '#A7B3AB',   // lighter sage border
-  bgSubtle:     '#F0F7F4',   // very light sage background
-  bgSage:       '#E5EDE8',   // sage divider / section bg
+  primaryDark:  '#0F3D22',   // hero bg, drawer header
+  brandVivid:   '#2E9E48',   // icons / large surfaces; not small white text
+  textAlt:      '#4B5D50',   // secondary green text (olive)
+  mutedAlt:     '#5F6F63',   // secondary text, AA
+  borderAlt:    '#B7C4BA',   // lighter sage border
+  bgSubtle:     '#F4F7F3',   // canvas
+  bgSage:       '#E3F2E6',   // sage divider / section bg
 
   // ── Success (green-branded override) ──────────────────
-  success:   '#3A7D44',
-  successBg: '#E8F5E9',
+  success:   '#176B32',
+  successBg: '#E3F2E6',
+
+  // Neutral status
+  neutral:   '#4B5D50',
+  neutralBg: '#EEF1EE',
 
   // Legacy aliases (used by Dashboard inline C)
-  green:     '#3A6B42',
-  greenDark: '#2D5233',
-  greenLight:'#E8F2EA',
-  greenGrad: 'linear-gradient(135deg, #2D5233 0%, #3A6B42 100%)',
+  green:     '#2E9E48',
+  greenDark: '#1F7A3A',
+  greenLight:'#E3F2E6',
+  greenGrad: 'linear-gradient(135deg, #0F3D22 0%, #1F7A3A 100%)',
 };
 
 //  Marine theme (teal. vessels / כלי שייט)
@@ -104,7 +109,7 @@ const marine = {
   yellow:    '#00BCD4',       // CTA in marine = cyan
   yellowSoft:'#E0F7FA',
   card:      '#FFFFFF',
-  muted:     '#6B9EA8',
+  muted:     '#3D6570',
   border:    '#B2EBF2',
   text:      '#0A3D4D',
   // Marine-branded success overrides
@@ -242,7 +247,7 @@ export const offroad = {
   yellow:    '#FBBF24',
   yellowSoft:'#EFEBE9',
   card:      '#FFFFFF',
-  muted:     '#8D6E63',
+  muted:     '#5F534C',
   border:    '#D7CCC8',
   text:      '#3E2723',
 };
