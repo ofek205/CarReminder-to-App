@@ -19,6 +19,7 @@ import { captureAttribution } from '@/lib/signupAttribution';
 import { initTripGuardActionListener } from '@/lib/tripGuard';
 import { noteStoreReviewFirstOpen } from '@/lib/storeReview';
 import { C } from '@/lib/designTokens';
+import { bootMarketingLite, isPrerenderedMarketingDocument } from '@/lib/marketingBoot';
 
 // Boot log is the FIRST thing we initialize — even before plugin init,
 // so a crash inside any subsequent line still leaves a trail behind for
@@ -377,14 +378,23 @@ try {
   markBootStage('react_mount_start');
   const rootEl = document.getElementById('root');
   if (!rootEl) throw new Error('Missing #root element');
-  ReactDOM.createRoot(rootEl).render(<App />);
-  markBootStage('react_mount_rendered');
-  // Hide splash on the next frame so the first React paint has a chance
-  // to land first. Two RAFs ensure layout has committed in WKWebView.
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => hideSplashOnce('react-mount'));
-  });
-  initNonCriticalServices();
+  if (isPrerenderedMarketingDocument()) {
+    // Keep the prerendered marketing tree. Hydration attaches handlers
+    // without wiping the H1/hero or flashing the Suspense "טוען..." shell.
+    bootMarketingLite(rootEl).catch((err) => {
+      markBootStage('react_mount_failed', { level: 'error', message: err?.message || String(err) });
+    });
+    markBootStage('react_mount_rendered');
+    hideSplashOnce('marketing-hydrate');
+  } else {
+    ReactDOM.createRoot(rootEl).render(<App />);
+    markBootStage('react_mount_rendered');
+    // Hide splash on the next frame so the first React paint has a chance
+    // to land first. Two RAFs ensure layout has committed in WKWebView.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => hideSplashOnce('react-mount'));
+    });
+    initNonCriticalServices();
 
   // Mark boot as visually-complete once the auth state resolves. This
   // closes the loop with bootDiagnostics so a future post-mortem reader
@@ -408,6 +418,7 @@ try {
   // React's reconciler later updated the tree, defeating the watchdog
   // on the exact iOS WKWebView path that needed it most.
   setTimeout(() => {
+    if (isPrerenderedMarketingDocument()) return;
     const resolvedAt = Number(window.__crAuthResolvedAt || 0);
     if (resolvedAt) return;
     // Skip the recovery overlay when the user is already on the diagnostic
@@ -463,7 +474,8 @@ try {
       }
       if (retryBtn) retryBtn.addEventListener('click', () => window.location.reload());
     } catch {}
-  }, 7000);
+    }, 7000);
+  }
 } catch (err) {
   markBootStage('react_mount_failed', { level: 'error', message: err?.message || String(err) });
   console.error('Fatal bootstrap error:', err);

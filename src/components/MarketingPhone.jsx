@@ -10,7 +10,7 @@ export default function MarketingPhone({ src, alt, priority = false, children, c
       <div className="cm-phone-content">
         {children || <>
           {/* eslint-disable-next-line react/no-unknown-property -- see the note on this attribute in MarketingHeroBackground.jsx */}
-          <img src={src} alt={alt} width="645" height="1398" loading={priority ? 'eager' : 'lazy'} fetchpriority={priority ? 'high' : 'auto'} />
+          <img src={src} alt={alt} width="645" height="1398" loading={priority ? 'eager' : 'lazy'} fetchpriority="auto" />
         </>}
       </div>
       <div className="cm-phone-home" aria-hidden="true"><span /></div>

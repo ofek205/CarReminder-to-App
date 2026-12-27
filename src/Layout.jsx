@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { createPageUrl } from "@/utils";
 import { supabase, adminSupabase } from '@/lib/supabase';
 import { Car, Ship, LayoutDashboard, Settings, Users, User, FileText, FileSignature, Menu, LogOut, Star, UserCircle, AlertTriangle, Mail, UserPlus, MapPin, MessageSquare, Sparkles, ChevronLeft, Receipt, TrendingUp, Briefcase, Truck, Wallet, Bell, ClipboardList, HeartPulse, BarChart3, Home, Bug, Smartphone, Shield, Eye, CreditCard } from 'lucide-react';
-import logo from '@/assets/logo.png';
 import ConfirmDeleteDialog from '@/components/shared/ConfirmDeleteDialog';
 import useLogoutWithGuard, { logoutWarningCopy } from '@/hooks/useLogoutWithGuard';
 import usePrefetchOfflineEssentials from '@/hooks/usePrefetchOfflineEssentials';
@@ -39,6 +38,8 @@ import { DEMO_HOME_ID, pathForScreen } from "@/lib/demoScreens";
 import MarketingDemoProvider from "@/components/MarketingDemoProvider";
 import MarketingDemoGate from "@/components/MarketingDemoGate";
 import MarketingDemoBridge from "@/components/MarketingDemoBridge";
+
+const logo = '/marketing/logo.webp';
 
 // One source for where the preview goes home, shared with the entry route and
 // the marketing selector so the three can never disagree.
@@ -1007,7 +1008,11 @@ function LayoutInner({ children }) {
 
   // Auth page + public legal pages render standalone - no chrome, no auth required
   const STANDALONE_PAGES = ['/Auth', '/', '/PrivacyPolicy', '/TermsOfService', '/DeleteAccount', '/vehicle-check', '/dev/components'];
-  if (STANDALONE_PAGES.includes(location.pathname) && !isAuthenticated && !isGuest) {
+  // Guests on /vehicle-check used to lose this branch the moment auth
+  // resolved, which painted the full app chrome and fetched the 680KB
+  // logo. Public standalone pages stay chrome-free for every signed-out
+  // visitor, guest or anonymous.
+  if (STANDALONE_PAGES.includes(location.pathname) && !isAuthenticated) {
     return <>{children}</>;
   }
   // The marketing site renders without the app shell, but it must still say

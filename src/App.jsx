@@ -121,6 +121,11 @@ const SuspenseFallback = () => {
  */
 const RestoreGate = ({ children }) => {
   const isRestoring = useIsRestoring();
+  const marketing = typeof window !== 'undefined'
+    && (window.location.pathname === '/website' || window.location.pathname.startsWith('/website/'));
+  // Marketing HTML is already on screen. A cache-restore spinner here would
+  // blank the prerendered H1/hero, which is the flash this gate must not cause.
+  if (marketing) return children;
   return isRestoring ? <LoadingSpinner /> : children;
 };
 
