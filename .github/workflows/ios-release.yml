@@ -18,10 +18,15 @@ name: iOS Release
 #   APP_STORE_CONNECT_API_KEY_ID       — 10-char Key ID
 #   APP_STORE_CONNECT_ISSUER_ID        — UUID Issuer ID
 #   APP_STORE_CONNECT_API_KEY_BASE64   — base64 of the .p8 key file
+#                                        (the decoded PEM is multiline; GitHub
+#                                        does not auto-mask individual lines)
 #   IOS_DIST_CERT_BASE64               — base64 of the Apple Distribution .p12
+#                                        (may contain line breaks if wrapped)
 #   IOS_DIST_CERT_PASSWORD             — export password for the .p12
 #   IOS_PROFILE_NAME                   — exact name of the App Store provisioning profile
 #                                        (must match PROVISIONING_PROFILE_SPECIFIER in pbxproj)
+#   VITE_SUPABASE_URL                  — baked into the web bundle at build time
+#   VITE_SUPABASE_ANON_KEY             — baked into the web bundle at build time
 
 on:
   workflow_dispatch:
@@ -44,6 +49,47 @@ jobs:
     timeout-minutes: 45
 
     steps:
+      - name: Mask multiline secrets
+        # GitHub Actions masks a secret as one blob. Individual lines of a
+        # multiline value (PEM, wrapped base64) are NOT auto-masked, so a
+        # later step that prints the value line-by-line leaks it. Register
+        # every non-empty line of every secret this job uses BEFORE any
+        # step consumes a secret. Values travel only through env:, never
+        # through ${{ secrets.* }} interpolated into run:.
+        shell: bash
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          IOS_DIST_CERT_BASE64: ${{ secrets.IOS_DIST_CERT_BASE64 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set +x
+          mask_multiline_secret() {
+            local secret_value="${1-}"
+            local line=""
+            # `|| [[ -n "$line" ]]` keeps the last line when the value has
+            # no trailing newline. IFS= and -r preserve leading/trailing
+            # whitespace and backslashes. Strip a leftover CR from CRLF.
+            while IFS= read -r line || [[ -n "${line}" ]]; do
+              line="${line%$'\r'}"
+              if [[ -n "${line}" ]]; then
+                printf '::add-mask::%s\n' "${line}"
+              fi
+              line=""
+            done <<< "${secret_value}"
+          }
+          mask_multiline_secret "${VITE_SUPABASE_URL}"
+          mask_multiline_secret "${VITE_SUPABASE_ANON_KEY}"
+          mask_multiline_secret "${IOS_DIST_CERT_BASE64}"
+          mask_multiline_secret "${IOS_DIST_CERT_PASSWORD}"
+          mask_multiline_secret "${APP_STORE_CONNECT_API_KEY_BASE64}"
+          mask_multiline_secret "${APP_STORE_CONNECT_API_KEY_ID}"
+          mask_multiline_secret "${APP_STORE_CONNECT_ISSUER_ID}"
+          echo "Multiline secret masking complete."
+
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -242,20 +288,52 @@ jobs:
 
       - name: Decode API key for download-provisioning-profiles
         id: api_key_pem
+        shell: bash
         env:
           API_KEY_B64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
         run: |
+          set +x
           # The download-provisioning-profiles action expects the raw .p8
-          # PEM contents as a string, not a base64 encoding. Decode the
-          # secret here, mask the decoded value in logs, and expose it
-          # as a step output for the next step to consume.
-          DECODED=$(echo -n "$API_KEY_B64" | base64 --decode)
-          echo "::add-mask::$DECODED"
+          # PEM contents as a string, not a base64 encoding. Decode into
+          # a runner-temp file (never stdout). Write the step output from
+          # that file BEFORE re-masking decoded lines: GitHub refuses to
+          # set an output whose value is already registered as a secret.
+          # Then mask every decoded line so the next step's `with:` dump
+          # cannot print the PEM in plaintext.
+          if [[ -z "${API_KEY_B64}" ]]; then
+            echo "ERROR: APP_STORE_CONNECT_API_KEY_BASE64 is empty."
+            exit 1
+          fi
+          PEM_PATH="${RUNNER_TEMP}/asc-api-key.p8"
+          CLEAN_B64="$(printf '%s' "${API_KEY_B64}" | tr -d '\r\n\t ')"
+          if ! printf '%s' "${CLEAN_B64}" | base64 --decode > "${PEM_PATH}"; then
+            echo "ERROR: failed to decode App Store Connect API key secret."
+            rm -f "${PEM_PATH}"
+            exit 1
+          fi
+          CLEAN_B64=""
+          if [[ ! -s "${PEM_PATH}" ]]; then
+            echo "ERROR: decoded App Store Connect API key is empty."
+            rm -f "${PEM_PATH}"
+            exit 1
+          fi
+          chmod 600 "${PEM_PATH}"
           {
             echo 'pem<<APPLE_KEY_EOF'
-            echo "$DECODED"
+            cat "${PEM_PATH}"
+            echo
             echo 'APPLE_KEY_EOF'
-          } >> "$GITHUB_OUTPUT"
+          } >> "${GITHUB_OUTPUT}"
+          # Mask decoded PEM lines from the file so the value never needs
+          # to be expanded onto stdout except as `::add-mask::` commands.
+          line=""
+          while IFS= read -r line || [[ -n "${line}" ]]; do
+            line="${line%$'\r'}"
+            if [[ -n "${line}" ]]; then
+              printf '::add-mask::%s\n' "${line}"
+            fi
+            line=""
+          done < "${PEM_PATH}"
 
       - name: Download App Store provisioning profile
         uses: apple-actions/download-provisioning-profiles@v3
@@ -267,14 +345,24 @@ jobs:
           api-private-key:     ${{ steps.api_key_pem.outputs.pem }}
 
       - name: Decode App Store Connect API key (for altool upload)
+        shell: bash
         env:
           API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
           API_KEY_ID:     ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
         run: |
+          set +x
           mkdir -p ~/.appstoreconnect/private_keys
-          echo -n "$API_KEY_BASE64" | base64 --decode > ~/.appstoreconnect/private_keys/AuthKey_${API_KEY_ID}.p8
+          CLEAN_B64="$(printf '%s' "${API_KEY_BASE64}" | tr -d '\r\n\t ')"
+          if ! printf '%s' "${CLEAN_B64}" | base64 --decode > ~/.appstoreconnect/private_keys/AuthKey_${API_KEY_ID}.p8; then
+            echo "ERROR: failed to decode App Store Connect API key secret."
+            rm -f ~/.appstoreconnect/private_keys/AuthKey_${API_KEY_ID}.p8
+            exit 1
+          fi
+          CLEAN_B64=""
+          chmod 600 ~/.appstoreconnect/private_keys/AuthKey_${API_KEY_ID}.p8
           mkdir -p ~/private_keys
           cp ~/.appstoreconnect/private_keys/AuthKey_${API_KEY_ID}.p8 ~/private_keys/
+          chmod 600 ~/private_keys/AuthKey_${API_KEY_ID}.p8
 
       - name: Archive (xcodebuild, manual signing)
         working-directory: ios/App
@@ -341,20 +429,25 @@ jobs:
             -exportPath $RUNNER_TEMP/export
 
       - name: Upload to App Store Connect
+        shell: bash
         env:
           API_KEY_ID:     ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           API_ISSUER_ID:  ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
         run: |
+          set +x
           IPA_PATH=$(ls $RUNNER_TEMP/export/*.ipa | head -1)
           echo "Uploading $IPA_PATH"
           xcrun altool --upload-app \
             --type ios \
             --file "$IPA_PATH" \
-            --apiKey ${API_KEY_ID} \
-            --apiIssuer ${API_ISSUER_ID}
+            --apiKey "${API_KEY_ID}" \
+            --apiIssuer "${API_ISSUER_ID}"
 
       - name: Cleanup API key
         if: always()
+        shell: bash
         run: |
+          set +x
           rm -f ~/private_keys/*.p8
           rm -f ~/.appstoreconnect/private_keys/*.p8
+          rm -f "${RUNNER_TEMP}/asc-api-key.p8"
