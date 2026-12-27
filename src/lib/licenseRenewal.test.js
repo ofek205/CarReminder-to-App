@@ -78,4 +78,18 @@ describe('renewal dialog wiring', () => {
   it('normalizes stored dates before they reach the picker', () => {
     expect(dateInput).toContain('normalizeIsoDate(value)');
   });
+
+  it('keeps the PR 123 outside-click and typing guards', () => {
+    expect(renewal).toContain('onPointerDownOutside');
+    expect(renewal).toContain('onFocusOutside');
+    expect(renewal).toContain('allowTyping');
+    expect(renewal).toContain('completeRenewalSave');
+  });
+
+  it('clears the RTL close button from the renewal title and drops the mobile mx-4 shift', () => {
+    expect(renewal).toContain('w-[calc(100vw-2rem)]max-w-sm');
+    expect(renewal).not.toContain('max-w-smmx-4');
+    expect(renewal).toContain('pe-14text-rightsm:text-right');
+    expect(renewal).toContain('DialogTitleclassName="text-basefont-boldtext-right"');
+  });
 });
