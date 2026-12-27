@@ -163,10 +163,13 @@ export function marketingPrerender() {
           await fs.writeFile(destination, html);
         }
         if (origin) {
-          const lastmodByRoute = Object.fromEntries([
-            ...guides.filter(item => item.lastmod).map(item => [`/website/guides/${item.slug}`, item.lastmod]),
-            ...productPages.filter(item => item.lastmod).map(item => [`/website/${item.slug}`, item.lastmod]),
-          ]);
+          const lastmodByRoute = {
+            '/website/accident-documentation': '2026-12-27',
+            ...Object.fromEntries([
+              ...guides.filter(item => item.lastmod).map(item => [`/website/guides/${item.slug}`, item.lastmod]),
+              ...productPages.filter(item => item.lastmod).map(item => [`/website/${item.slug}`, item.lastmod]),
+            ]),
+          };
           const urls = marketingRoutes.filter(route => route !== '/website/vehicle-check').map(route => {
             const lastmod = lastmodByRoute[route] ? `<lastmod>${escape(lastmodByRoute[route])}</lastmod>` : '';
             return `<url><loc>${escape(origin + route)}</loc>${lastmod}</url>`;
