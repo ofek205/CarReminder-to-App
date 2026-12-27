@@ -28,6 +28,7 @@ import { C, getTheme, isVesselType } from '@/lib/designTokens';
 import useAccountRole from '@/hooks/useAccountRole';
 import useWorkspaceRole from '@/hooks/useWorkspaceRole';
 import { isViewOnly } from '@/lib/permissions';
+import { normalizeIsoDate } from '@/lib/isoDate';
 import { reportUserError } from '@/lib/crashReporter';
 import CountryFlagSelect from '../components/vehicle/CountryFlagSelect';
 import AiDateScan from '../components/shared/AiDateScan';
@@ -101,8 +102,8 @@ export default function EditVehicle() {
     year: v.year || '',
     nickname: v.nickname || '',
     license_plate: v.license_plate || '',
-    test_due_date: v.test_due_date || '',
-    insurance_due_date: v.insurance_due_date || '',
+    test_due_date: normalizeIsoDate(v.test_due_date),
+    insurance_due_date: normalizeIsoDate(v.insurance_due_date),
     insurance_company: v.insurance_company || '',
     insurance_company_other: v.insurance_company === 'אחר' ? (v.insurance_company_text || '') : '',
     leasing_company: v.leasing_company || '',
