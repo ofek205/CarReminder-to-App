@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { DateInput } from '@/components/ui/date-input';
 import { dal } from '@/lib/dal';
 import { normalizeIsoDate } from '@/lib/isoDate';
-import { renewalExpiryOrError, renewalVehiclePatch, refreshVehicleQueriesAfterRenewal } from '@/lib/licenseRenewal';
+import { renewalExpiryOrError, renewalVehiclePatch, completeRenewalSave } from '@/lib/licenseRenewal';
 import { maybeRequestStoreReview } from '@/lib/storeReview';
 import { Link } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
@@ -353,9 +353,9 @@ function RenewalDialog({ open, onClose, dateField, vehicle, vesselMode, T }) {
         updateGuestVehicle(vehicle.id, update);
       } else {
         await dal.run('vehicle.update', { ...update, id: vehicle.id });
-        // Do not await refetchQueries here. A stalled vehicle query used
-        // to pin this dialog on "שומר…" after the date was already saved.
-        await refreshVehicleQueriesAfterRenewal(queryClient);
+        // Fire-and-forget: invalidateQueries awaits active refetches in
+        // TanStack Query 5, so awaiting it can pin the dialog on "שומר…".
+        await completeRenewalSave({ isGuest: false, queryClient });
       }
       // Everything that could fail has finished. NOW the success card is
       // true, which is why setStep moved down here from the top of the

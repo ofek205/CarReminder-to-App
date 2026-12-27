@@ -12,7 +12,7 @@
  *   read is a plain calendar day.
  */
 
-const ISO_DAY = /^(\d{4}-\d{2}-\d{2})/;
+const ISO_DAY = /^(\d{4}-\d{2}-\d{2})(?:$|[T ])/;
 
 export function normalizeIsoDate(value) {
   if (value == null || value === '') return '';

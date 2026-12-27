@@ -6,6 +6,7 @@ import {
   renewalExpiryOrError,
   renewalVehiclePatch,
   refreshVehicleQueriesAfterRenewal,
+  completeRenewalSave,
 } from './licenseRenewal';
 
 const read = (rel) => readFileSync(path.join(cwd(), rel), 'utf8');
@@ -40,6 +41,17 @@ describe('manual license renewal date update', () => {
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['vehicles'] });
     expect(refetchQueries).not.toHaveBeenCalled();
   });
+
+  it('completes save immediately even when invalidateQueries never settles', async () => {
+    const invalidateQueries = vi.fn(() => new Promise(() => {}));
+    const started = Date.now();
+    await completeRenewalSave({
+      isGuest: false,
+      queryClient: { invalidateQueries },
+    });
+    expect(Date.now() - started).toBeLessThan(200);
+    expect(invalidateQueries).toHaveBeenCalled();
+  });
 });
 
 describe('renewal dialog wiring', () => {
@@ -53,8 +65,14 @@ describe('renewal dialog wiring', () => {
   });
 
   it('does not pin the dialog on refetchQueries after save', () => {
-    expect(renewal).toContain('refreshVehicleQueriesAfterRenewal');
+    expect(renewal).toContain('completeRenewalSave');
+    expect(renewal).not.toContain('awaitrefreshVehicleQueriesAfterRenewal');
     expect(renewal).not.toContain('refetchQueries({queryKey:[\'vehicle\',vehicle.id]})');
+  });
+
+  it('does not make the shared DateInput popover modal', () => {
+    expect(dateInput).not.toContain('<Popoveropen={open}onOpenChange={setOpen}modal>');
+    expect(dateInput).toContain('pointer-events-auto');
   });
 
   it('normalizes stored dates before they reach the picker', () => {

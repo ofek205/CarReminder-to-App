@@ -21,10 +21,10 @@ export function renewalVehiclePatch(dateField, rawExpiry) {
 }
 
 /**
- * Refresh vehicle queries after a renewal write without awaiting a
- * refetch. Awaiting refetchQueries held the dialog on "שומר…" whenever
- * the matching vehicle query stalled, even after the date was already
- * saved. Invalidation is enough: active observers refetch on their own.
+ * Refresh vehicle queries after a renewal write. TanStack Query 5
+ * `invalidateQueries()` awaits active refetches by default, so callers
+ * must not await this. Fire-and-forget keeps the dialog from sitting
+ * on "שומר…" after the date write has already succeeded.
  */
 export function refreshVehicleQueriesAfterRenewal(queryClient) {
   if (!queryClient?.invalidateQueries) return Promise.resolve();
@@ -33,4 +33,18 @@ export function refreshVehicleQueriesAfterRenewal(queryClient) {
     queryClient.invalidateQueries({ queryKey: ['vehicles'] }),
     queryClient.invalidateQueries({ queryKey: ['my-vehicles'] }),
   ]);
+}
+
+/** Start the cache refresh without blocking the save completion path. */
+export function scheduleVehicleQueriesRefreshAfterRenewal(queryClient) {
+  void refreshVehicleQueriesAfterRenewal(queryClient).catch(() => {});
+}
+
+/**
+ * Finish a successful renewal write. The vehicle row is already saved
+ * when this runs; cache refresh is scheduled and must not delay the
+ * success card even if invalidateQueries never settles.
+ */
+export async function completeRenewalSave({ isGuest, queryClient }) {
+  if (!isGuest) scheduleVehicleQueriesRefreshAfterRenewal(queryClient);
 }

@@ -237,9 +237,7 @@ const DateInputPopover = React.forwardRef(({ className, value, onChange, min, ma
         className="min-w-0 flex-1 bg-transparent py-2 text-right text-ui-body font-normal tabular-nums text-[#1C2E20] placeholder:text-[#C0B8AD] focus:outline-none disabled:cursor-not-allowed"
         {...props}
       />
-      {/* modal: nested inside Radix Dialog the body gets pointer-events:none.
-          A non-modal popover portal inherits that and day taps never land. */}
-      <Popover open={open} onOpenChange={setOpen} modal>
+      <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button
             type="button"

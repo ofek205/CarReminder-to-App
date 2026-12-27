@@ -12,6 +12,11 @@ describe('normalizeIsoDate', () => {
     // that is not YYYY-MM-DD.
     expect(normalizeIsoDate('2026-06-01T00:00:00+00:00')).toBe('2026-06-01');
     expect(normalizeIsoDate('2026-06-01T00:00:00.000Z')).toBe('2026-06-01');
+    expect(normalizeIsoDate('2026-06-01 00:00:00')).toBe('2026-06-01');
+  });
+
+  it('rejects trailing garbage after an otherwise valid day', () => {
+    expect(normalizeIsoDate('2026-05-01foo')).toBe('');
   });
 
   it('returns empty for missing or impossible values', () => {
