@@ -86,8 +86,16 @@ describe('marketing JSON-LD', () => {
     }
     // A guide with no entry must emit no datePublished rather than a guess.
     expect(guideJsonLd({ slug: 'not-yet-dated', title: 't', text: 'x' })['@graph'][1].datePublished).toBeUndefined();
-    // And no dateModified anywhere: nothing here can keep it true.
-    for (const g of guides) expect(guideJsonLd(g)['@graph'][1].dateModified).toBeUndefined();
+    expect(guideJsonLd({ slug: 'not-yet-dated', title: 't', text: 'x' })['@graph'][1].dateModified).toBeUndefined();
+    const testReminder = guides.find(g => g.slug === 'test-reminder');
+    expect(testReminder.lastmod).toBe('2026-12-27');
+    expect(guideJsonLd(testReminder)['@graph'][1].dateModified).toBe('2026-12-27');
+    expect(guideJsonLd(testReminder)['@graph'][1].dateModified >= guidePublishedDates['test-reminder']).toBe(true);
+    for (const g of guides.filter(item => item.slug !== 'test-reminder')) {
+      expect(guideJsonLd(g)['@graph'][1].dateModified, `${g.slug} must not get dateModified from the test-reminder refresh`).toBeUndefined();
+    }
+    const maintenance = guides.find(g => g.slug === 'maintenance-log');
+    expect(guideJsonLd(maintenance)['@graph'][1].dateModified).toBeUndefined();
   });
 
   it('adds a FAQPage only when the page has questions', () => {
@@ -112,6 +120,10 @@ describe('marketing JSON-LD', () => {
       expect(guideJsonLd(withFaq)['@graph'].map(node => node['@type'])).toEqual(['BreadcrumbList', 'Article']);
     }
     const testReminder = guides.find(guide => guide.slug === 'test-reminder');
+    expect(testReminder.lastmod).toBe('2026-12-27');
+    expect(guideJsonLd(testReminder)['@graph'][1].dateModified).toBe('2026-12-27');
+    expect(testReminder.sections.some(([, text]) => text.includes('דצמבר 2026') && text.includes('נבדק: דצמבר 2026'))).toBe(true);
+    expect(testReminder.sections.some(([, text]) => text.includes('אוקטובר 2026'))).toBe(false);
     expect(faqPairs(testReminder.faq)).toHaveLength(3);
     expect(faqJsonLd(faqPairs(testReminder.faq)).mainEntity.map(item => item.name)).toEqual(testReminder.faq.map(([question]) => question));
     for (const guide of guides.filter(item => !faqPairs(item.faq).length)) {

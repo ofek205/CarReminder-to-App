@@ -56,6 +56,7 @@ const productionSitemap = await fs.access(path.join('dist', 'website', 'sitemap.
 if (productionSitemap) {
   const sitemap = await fs.readFile(path.join('dist', 'website', 'sitemap.xml'), 'utf8');
   assert.ok(sitemap.includes('<loc>https://car-reminder.app/website/guides/periodic-service</loc><lastmod>2026-12-27</lastmod>'), 'production sitemap lists periodic-service with lastmod 2026-12-27');
+  assert.ok(sitemap.includes('<loc>https://car-reminder.app/website/guides/test-reminder</loc><lastmod>2026-12-27</lastmod>'), 'production sitemap lists test-reminder with lastmod 2026-12-27');
   assert.ok(robots.includes('Content-Signal: search=yes, ai-input=yes, ai-train=no'), 'production robots.txt must publish Content Signals');
   const llms = await fs.readFile(path.join('dist', 'llms.txt'), 'utf8');
   const approved = await fs.readFile(path.join('scripts', 'llms.txt.source'), 'utf8');
@@ -263,6 +264,16 @@ assert.ok(!/<script type="module"[^>]*src="\/assets\/index-/.test(homeHtml), 'ho
 assert.ok(homeHtml.includes('cm-check-form'), 'homepage defer script still intercepts the plate form');
 const testReminderHtml = pages.get('/website/guides/test-reminder');
 assert.ok(testReminderHtml.includes('cm-test-check-form'), 'test reminder prerender includes the validity form');
+assert.ok(testReminderHtml.includes('דצמבר 2026'), 'test reminder shows the December 2026 freshness date');
+assert.ok(testReminderHtml.includes('נבדק: דצמבר 2026'), 'test reminder shows the checked date');
+assert.ok(!testReminderHtml.includes('אוקטובר 2026'), 'test reminder does not keep the October 2026 freshness date');
+assert.ok(testReminderHtml.includes('https://www.gov.il/he/service/car_licence_renewal'), 'test reminder keeps the gov.il source');
+assert.ok(testReminderHtml.includes('https://www.calcalist.co.il/local_news/car/article/syxw4tzxfx'), 'test reminder cites Calcalist');
+assert.ok(testReminderHtml.includes('"dateModified":"2026-12-27"'), 'test reminder Article JSON-LD has dateModified 2026-12-27');
+const testReminderFaq = jsonLd(testReminderHtml).flatMap(block => Array.isArray(block['@graph']) ? block['@graph'] : [block]).filter(node => node['@type'] === 'FAQPage');
+assert.equal(testReminderFaq.length, 1, 'test reminder has exactly one FAQPage JSON-LD block');
+assert.equal(testReminderFaq[0].mainEntity.length, 3, 'test reminder FAQPage has the 3 approved questions');
+assert.ok(!pages.get('/website/guides/maintenance-log').includes('dateModified'), 'maintenance-log JSON-LD does not receive a dateModified from the test-reminder refresh');
 assert.ok(testReminderHtml.includes('data-cr-defer-spa'), 'test reminder defers the SPA bundle until after LCP');
 assert.ok(testReminderHtml.includes('__crTestCheckPending'), 'test reminder holds a pre-hydration submit until React hydrates');
 assert.ok(testReminderHtml.includes('__crTestCheckDraft'), 'test reminder preserves the typed plate across hydration');

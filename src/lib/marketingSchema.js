@@ -39,9 +39,10 @@ const ARTICLE_IMAGE = `${SITE_ORIGIN}/marketing/og-main.jpg`;
  * default and it is deliberate: a missing date costs a recommended field, a
  * wrong one misstates when the page existed.
  *
- * dateModified is omitted for the same reason. Nothing in this repo records
- * when a guide's text last changed in a way the build can read, and a
- * dateModified that is never updated is a false freshness signal.
+ * dateModified is emitted only for test-reminder, from that guide's lastmod,
+ * and only when lastmod is not earlier than datePublished. Every other guide
+ * stays without dateModified. A date that is never updated is a false
+ * freshness signal.
  */
 const GUIDE_PUBLISHED = {
   'engine-hours': '2026-09-12',
@@ -147,6 +148,12 @@ export function mobileAppJsonLd() {
 export function guideJsonLd(article) {
   const name = article.heading || article.title;
   const published = GUIDE_PUBLISHED[article.slug];
+  // Only the test-reminder guide was refreshed in this change. Other guides
+  // keep the staging JSON-LD, including guides that already carry lastmod
+  // for the sitemap.
+  const modified = article.slug === 'test-reminder' && published && article.lastmod && article.lastmod >= published
+    ? article.lastmod
+    : undefined;
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -164,6 +171,7 @@ export function guideJsonLd(article) {
         author: organization(),
         publisher: organization(),
         ...(published ? { datePublished: published } : {}),
+        ...(modified ? { dateModified: modified } : {}),
       },
     ],
   };
