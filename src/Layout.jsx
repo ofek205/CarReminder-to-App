@@ -26,6 +26,7 @@ import { feedbackPromptAllowed } from "@/lib/storeReview";
 import PopupEngine from "@/components/shared/PopupEngine";
 import { SafeComponent } from "@/components/shared/SafeComponent";
 import { GuestProvider, useAuth } from "@/components/shared/GuestContext";
+import EulaConsentGate from "@/components/shared/EulaConsentGate";
 import { WorkspaceProvider, useWorkspace } from "@/contexts/WorkspaceContext";
 import WorkspaceSwitcher from "@/components/workspace/WorkspaceSwitcher";
 import useWorkspaceRole from "@/hooks/useWorkspaceRole";
@@ -1357,7 +1358,13 @@ export default function Layout({ children }) {
             </MarketingDemoProvider>
           ) : (
             <WorkspaceProvider>
-              <LayoutInner>{children}</LayoutInner>
+              {/* Post-auth EULA gate: OAuth can mint a session without the
+                  signup checkbox (login-screen Apple/Google, web redirect,
+                  native deep link). Block the app until current versions
+                  are on record. */}
+              <EulaConsentGate>
+                <LayoutInner>{children}</LayoutInner>
+              </EulaConsentGate>
             </WorkspaceProvider>
           )}
         </GuestProvider>
