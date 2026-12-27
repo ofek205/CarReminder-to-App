@@ -32,6 +32,7 @@ import { reportUserError } from '@/lib/crashReporter';
 import CountryFlagSelect from '../components/vehicle/CountryFlagSelect';
 import AiDateScan from '../components/shared/AiDateScan';
 import SignUpPromptDialog from '../components/shared/SignUpPromptDialog';
+import { isDemoMode } from '@/lib/demoMode';
 
 // Accept DB rows (UUID v4) and guest rows (`guest_<uuid>`). Anything else
 // is likely a URL-tampering attempt; refuse early rather than pass a
@@ -547,12 +548,14 @@ export default function EditVehicle() {
   // missing-field chip, typed URL) should see the same signup prompt as
   // other guest write actions, not the "no vehicle picked" dead-end.
   // UUID validation for real vehicles is unchanged.
-  if (isGuest && rawId?.startsWith('demo_')) {
+  // Marketing preview keeps the write-only intercept in Layout: do not
+  // short-circuit to SignUpPromptDialog when isDemoMode() is true.
+  if (isGuest && !isDemoMode() && rawId?.startsWith('demo_')) {
     return (
       <div dir="rtl" className="min-h-[60vh]">
         <SignUpPromptDialog
           open
-          onClose={() => navigate(createPageUrl(`VehicleDetail?id=${rawId}`), { replace: true })}
+          onClose={() => navigate(createPageUrl(`VehicleDetail?id=${encodeURIComponent(rawId)}`), { replace: true })}
           reason="כדי לערוך את הפרטים, יש להירשם"
         />
       </div>

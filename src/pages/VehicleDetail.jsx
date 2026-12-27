@@ -23,6 +23,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import LoadingSpinner from "../components/shared/LoadingSpinner";
 import VehicleImage, { hasVehiclePhoto } from "../components/shared/VehicleImage";
 import SignUpPromptDialog from "../components/shared/SignUpPromptDialog";
+import { isDemoMode } from '@/lib/demoMode';
 
 // First-time walkthrough of the vehicle detail page (cars/motorcycles/etc).
 // Fires once per user the first time they open any non-vessel vehicle.
@@ -176,7 +177,7 @@ function vehicleWord(vt, nn) { return isVesselType(vt, nn) ? 'כלי שייט' :
 
 //  Guest vehicle detail 
 function GuestVehicleDetail({ vehicle, vehicleId }) {
-  const { removeGuestVehicle, guestDocuments } = useAuth();
+  const { isGuest, removeGuestVehicle, guestDocuments } = useAuth();
   const navigate = useNavigate();
   const T = getTheme(vehicle.vehicle_type, vehicle.nickname, vehicle.manufacturer);
   const VehicleIcon = getVehicleIcon(vehicle.vehicle_type, vehicle.nickname, vehicle.manufacturer);
@@ -187,7 +188,11 @@ function GuestVehicleDetail({ vehicle, vehicleId }) {
   // Demo rows use ids like `demo_vehicle_001`, which EditVehicle rejects
   // (UUID / guest_<uuid> only). Prompt signup instead of sending the guest
   // into that dead-end. Real guest vehicles keep the existing edit link.
+  // Marketing preview (`/demo`) is also force-guest with demo rows: keep
+  // the EditVehicle link there so Layout can intercept into MarketingDemoGate
+  // instead of opening SignUpPromptDialog / Auth inside the iframe.
   const isDemo = !!vehicle._isDemo || vehicleId?.startsWith('demo_');
+  const promptSignupForDemoEdit = isGuest && isDemo && !isDemoMode();
   const [showSignUp, setShowSignUp] = useState(false);
 
   const handleDelete = () => {
@@ -302,7 +307,7 @@ function GuestVehicleDetail({ vehicle, vehicleId }) {
 
       {/* Action buttons - clean, outlined */}
       <div className="px-4 mt-4 flex gap-2 mb-3">
-        {isDemo ? (
+        {promptSignupForDemoEdit ? (
           <button
             type="button"
             onClick={() => setShowSignUp(true)}
@@ -394,11 +399,13 @@ function GuestVehicleDetail({ vehicle, vehicleId }) {
           <CorkBoard vehicle={vehicle} isGuest />
         </SafeComponent>
       </div>
-      <SignUpPromptDialog
-        open={showSignUp}
-        onClose={() => setShowSignUp(false)}
-        reason="כדי לערוך את הפרטים, יש להירשם"
-      />
+      {promptSignupForDemoEdit && (
+        <SignUpPromptDialog
+          open={showSignUp}
+          onClose={() => setShowSignUp(false)}
+          reason="כדי לערוך את הפרטים, יש להירשם"
+        />
+      )}
     </div>
   );
 }
