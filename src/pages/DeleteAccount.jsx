@@ -1,5 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import {
+  AUTH_DELETE_FAILED_MESSAGE,
+  clearPendingAccountDeletion,
+  finishAuthDeletion,
+  readPendingAccountDeletion,
+  writePendingAccountDeletion,
+} from '@/lib/pendingAccountDeletion';
 import { dal } from '@/lib/dal';
 import { clearPersistedCache } from '@/lib/query-persister';
 import { useAuth } from '../components/shared/GuestContext';
@@ -85,6 +92,21 @@ export default function DeleteAccount() {
     appleSheetAvailable: appleSheetUsable(),
     otpEnabled: otpFlag !== false,
   });
+
+  // Set once the public data is gone. Retrying then only finishes deleting
+  // the auth user, without repeating data deletion or Apple revocation.
+  const [pendingUserId, setPendingUserId] = useState(null);
+  const pendingRef = useRef(null);
+  const deletionInFlight = useRef(false);
+
+  useEffect(() => {
+    if (user?.id && readPendingAccountDeletion(user.id)) {
+      pendingRef.current = user.id;
+      setPendingUserId(user.id);
+      setMode('account');
+      setError(AUTH_DELETE_FAILED_MESSAGE);
+    }
+  }, [user?.id]);
 
   // Not logged in
   if (!isAuthenticated || isGuest) {
@@ -232,14 +254,72 @@ export default function DeleteAccount() {
     setOtpSending(false);
   };
 
+  const markPending = (userId) => {
+    pendingRef.current = userId;
+    setPendingUserId(userId);
+    writePendingAccountDeletion(userId);
+  };
+
+  const completeAuthDeletion = async () => {
+    setStep('deleting');
+    let timer;
+    let result;
+    try {
+      result = await Promise.race([
+        finishAuthDeletion(dal),
+        new Promise((resolve) => {
+          timer = setTimeout(() => resolve({ error: new Error('delete_account_timeout') }), 20000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+    if (result?.error) {
+      reportError('delete_account_auth_failed', result.error);
+      setError(AUTH_DELETE_FAILED_MESSAGE);
+      setStep('confirm');
+      return false;
+    }
+    return true;
+  };
+
   const handleDelete = async () => {
+    if (deletionInFlight.current) return;
+    deletionInFlight.current = true;
+    try {
+      await runDelete();
+    } finally {
+      deletionInFlight.current = false;
+    }
+  };
+
+  async function runDelete() {
     setError('');
     setOwnershipBlocked(false);
 
+    const userId = user?.id;
+    const resuming = !!userId && (
+      pendingRef.current === userId || !!readPendingAccountDeletion(userId)
+    );
+
     // All three branches need the network. Checking up front beats letting
     // the user tap into a failure they can't act on.
+    if (resuming && typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setError(AUTH_DELETE_FAILED_MESSAGE);
+      return;
+    }
+
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       setError('אין חיבור לאינטרנט. ההזדהות דורשת חיבור, נסה שוב כשהוא יחזור.');
+      return;
+    }
+
+    if (resuming) {
+      markPending(userId);
+      setMode('account');
+      if (await completeAuthDeletion()) {
+        await finishAccountDeletion(userId);
+      }
       return;
     }
 
@@ -269,6 +349,8 @@ export default function DeleteAccount() {
       const { error: rpcErr } = await dal.run('account.deleteMine', { mode });
       if (rpcErr) throw rpcErr;
 
+      if (mode === 'account') markPending(userId);
+
       // Revoke AFTER the delete succeeded and BEFORE signOut: revoking first
       // would strip the Apple link even when the delete then fails, and
       // revoking after signOut would have no session left to authorize the
@@ -277,41 +359,47 @@ export default function DeleteAccount() {
         await revokeAppleToken(reauth.appleCode);
       }
 
+      if (mode === 'account') {
+        // After Apple revocation, which needs the auth user, and before any
+        // local cleanup or sign-out.
+        if (await completeAuthDeletion()) {
+          await finishAccountDeletion(userId);
+        }
+        return;
+      }
+
       // Both modes: the on-disk query snapshot still holds the rows that were
       // just deleted server-side. localStorage.clear() below does NOT touch
       // IndexedDB, so without this the UI would rehydrate ghost vehicles and
       // documents that no longer exist.
       await clearPersistedCache();
 
-      if (mode === 'account') {
-        // Account is gone — wipe everything and sign the user out so
-        // the app can't keep using a session that no longer maps to a
-        // membership row.
-        localStorage.clear();
-        await supabase.auth.signOut();
-      } else {
-        // mode='data' — the user is still signed in, the account+
-        // membership stay. Wipe only app-local caches so stale
-        // vehicle/document/notification ids don't linger; KEEP the
-        // supabase auth keys (sb-…-auth-token), otherwise the next
-        // page-load thinks the user is logged out and the dashboard
-        // hangs on 'not_authenticated' from ensure_user_account.
-        try {
-          const PRESERVE_PREFIXES = ['sb-', 'cr_remember_me_v1', 'cr_pending_recovery_'];
-          const toRemove = [];
-          for (let i = 0; i < localStorage.length; i++) {
-            const k = localStorage.key(i);
-            if (!k) continue;
-            if (PRESERVE_PREFIXES.some(p => k.startsWith(p))) continue;
-            toRemove.push(k);
-          }
-          toRemove.forEach(k => localStorage.removeItem(k));
-        } catch {}
-      }
+      // mode='data' — the user is still signed in, the account+
+      // membership stay. Wipe only app-local caches so stale
+      // vehicle/document/notification ids don't linger; KEEP the
+      // supabase auth keys (sb-…-auth-token), otherwise the next
+      // page-load thinks the user is logged out and the dashboard
+      // hangs on 'not_authenticated' from ensure_user_account.
+      try {
+        const PRESERVE_PREFIXES = ['sb-', 'cr_remember_me_v1', 'cr_pending_recovery_'];
+        const toRemove = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k) continue;
+          if (PRESERVE_PREFIXES.some(p => k.startsWith(p))) continue;
+          toRemove.push(k);
+        }
+        toRemove.forEach(k => localStorage.removeItem(k));
+      } catch {}
       setStep('done');
     } catch (err) {
       console.error('Delete error:', err);
       const msg = err?.message || '';
+      if (userId && pendingRef.current === userId) {
+        setError(AUTH_DELETE_FAILED_MESSAGE);
+        setStep('confirm');
+        return;
+      }
       if (msg.includes('must_transfer_ownership')) {
         // The user owns a business account that still has other active
         // members. Deleting would orphan/destroy a shared fleet, so the
@@ -327,7 +415,27 @@ export default function DeleteAccount() {
       }
       setStep('confirm');
     }
-  };
+  }
+
+  async function finishAccountDeletion(userId) {
+    // The auth user is gone. Local cleanup failures must not report the
+    // deletion itself as failed.
+    try { await clearPersistedCache(); } catch (e) { reportError('delete_account_cache_clear_failed', e); }
+    try { localStorage.clear(); } catch { /* best effort */ }
+    clearPendingAccountDeletion(userId);
+    try {
+      const result = await supabase.auth.signOut();
+      if (result?.error) await supabase.auth.signOut({ scope: 'local' });
+    } catch {
+      try { await supabase.auth.signOut({ scope: 'local' }); } catch { /* best effort */ }
+    }
+    pendingRef.current = null;
+    setPendingUserId(null);
+    setError('');
+    setStep('done');
+  }
+
+  const showRetry = !!pendingUserId && pendingUserId === user?.id;
 
   return (
     <div dir="rtl" className="max-w-md mx-auto py-8 px-4">
@@ -336,7 +444,24 @@ export default function DeleteAccount() {
         <ArrowRight className="w-4 h-4" /> חזרה
       </button>
 
-      {step === 'choose' && (
+      {showRetry && step !== 'deleting' && step !== 'done' && (
+        <div className="rounded-2xl p-5 space-y-4" style={{ background: C.gray50, border: '1px solid ' + C.gray200 }}>
+          <h2 className="text-xl font-bold" style={{ color: C.gray800 }}>השלמת מחיקת החשבון</h2>
+          <p role="alert" className="text-sm font-bold leading-relaxed" style={{ color: C.error }}>
+            {error || AUTH_DELETE_FAILED_MESSAGE}
+          </p>
+          <button
+            type="button"
+            onClick={handleDelete}
+            className="w-full rounded-2xl font-bold text-sm text-white"
+            style={{ background: C.error, minHeight: 52 }}
+          >
+            נסה שוב להשלים את מחיקת החשבון
+          </button>
+        </div>
+      )}
+
+      {!showRetry && step === 'choose' && (
         <div className="space-y-6">
           <div className="text-center">
             <h1 className="text-2xl font-bold mb-2" style={{ color: C.gray800 }}>מחיקת חשבון ונתונים</h1>
@@ -380,7 +505,7 @@ export default function DeleteAccount() {
         </div>
       )}
 
-      {step === 'confirm' && (
+      {!showRetry && step === 'confirm' && (
         <div className="space-y-6">
           <div className="text-center">
             <div className="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center"

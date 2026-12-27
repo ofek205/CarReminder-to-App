@@ -18,7 +18,7 @@
  *     already fire-and-forget at the call site.
  */
 import { defineCommand } from '../registry';
-import { supabase } from '@/lib/supabase';
+import { supabase, isImpersonating } from '@/lib/supabase';
 
 defineCommand('account.ensure', {
   offlineCapable: false,
@@ -44,6 +44,22 @@ defineCommand('account.deleteMine', {
   kind: 'rpc',
   returnsEnvelope: true,
   run: ({ mode }) => supabase.rpc('delete_my_account', { mode }),
+});
+
+// Final step of 'account' deletion. The Edge Function derives the user from
+// the JWT and refuses unless delete_my_account('account') already ran.
+// Safe to retry: an already-deleted auth user is treated as deleted.
+defineCommand('account.deleteAuthUser', {
+  offlineCapable: false,
+  table: 'accounts',
+  kind: 'function',
+  returnsEnvelope: true,
+  run: async () => {
+    if (isImpersonating()) {
+      return { data: null, error: new Error('impersonation_not_allowed') };
+    }
+    return supabase.functions.invoke('delete-account', { body: {} });
+  },
 });
 
 defineCommand('userPreferences.setLastActive', {
