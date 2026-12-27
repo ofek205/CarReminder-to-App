@@ -625,14 +625,14 @@ export default function BusinessDashboard() {
         >
           <div className="flex items-center gap-2 mb-3">
             <div className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: C.warnIcon }}>
-              <AlertTriangle className="w-4 h-4 text-white" />
+              <AlertTriangle className="w-4 h-4" style={{ color: C.text }} />
             </div>
             <h2 className="font-bold text-base" style={{ color: '#78350F' }}>
               דורש תשומת לב
             </h2>
             <span
               className="ml-auto inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-extrabold"
-              style={{ background: C.warnIcon, color: '#FFFFFF' }}
+              style={{ background: C.warnIcon, color: C.text }}
             >
               {attentionItems.length}
             </span>

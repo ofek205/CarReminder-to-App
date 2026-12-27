@@ -845,7 +845,7 @@ function AuthVehicleDetail({ vehicleId, navigate, queryClient }) {
                   type="button"
                   onClick={() => setShareDialogOpen(true)}
                   className="h-8 px-2.5 rounded-xl flex items-center gap-1.5 transition-all active:scale-95"
-                  style={{ background: C.warnIcon, color: '#fff', boxShadow: '0 2px 6px rgba(245,158,11,0.35)' }}
+                  style={{ background: C.warnIcon, color: C.text, boxShadow: '0 2px 6px rgba(245,158,11,0.35)' }}
                   aria-label="שתף את הרכב"
                   title="שיתוף הרכב">
                   <Share2 className="w-3.5 h-3.5" />

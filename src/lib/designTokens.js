@@ -64,7 +64,7 @@ export const C = {
   // ── Core brand ────────────────────────────────────────
   bg:        '#F4F7F3',
   primary:   '#1F7A3A',
-  accent:    '#2E9E48',     // vivid: icons and large surfaces only
+  accent:    '#1F7A3A',     // AA text/icons; vivid lives on brandVivid
   light:     '#E3F2E6',
   grad:      'linear-gradient(135deg, #0F3D22 0%, #1F7A3A 100%)',
   yellow:    '#F2C230',
@@ -77,6 +77,7 @@ export const C = {
   // ── Brand green depths ────────────────────────────────
   primaryDark:  '#0F3D22',   // hero bg, drawer header
   brandVivid:   '#2E9E48',   // icons / large surfaces; not small white text
+  greenVivid:   '#2E9E48',   // alias of brandVivid
   textAlt:      '#4B5D50',   // secondary green text (olive)
   mutedAlt:     '#5F6F63',   // secondary text, AA
   borderAlt:    '#B7C4BA',   // lighter sage border
@@ -92,7 +93,7 @@ export const C = {
   neutralBg: '#EEF1EE',
 
   // Legacy aliases (used by Dashboard inline C)
-  green:     '#2E9E48',
+  green:     '#1F7A3A',
   greenDark: '#1F7A3A',
   greenLight:'#E3F2E6',
   greenGrad: 'linear-gradient(135deg, #0F3D22 0%, #1F7A3A 100%)',

@@ -246,7 +246,7 @@ function GuestBanner() {
       </Link>
       <Button onClick={() => navigate(createPageUrl('Auth'))}
         className="text-[11px] font-bold h-8 px-3 gap-1 rounded-full touch-manipulation shrink-0"
-        style={{ background: C.yellow, color: C.primary }}>
+        style={{ background: C.yellow, color: C.primaryDark }}>
         <UserPlus className="h-3.5 w-3.5" />
         הירשם
       </Button>

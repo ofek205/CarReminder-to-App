@@ -1464,8 +1464,8 @@ export default function AddVehicle() {
               background: !selectedSubcategory ? T.yellowSoft : T.light,
             }}>
             <div className="flex items-center gap-2 mb-3" dir="rtl">
-              <div className="w-6 h-6 rounded-full text-white text-xs flex items-center justify-center font-bold shrink-0 transition-colors"
-                style={{ background: !selectedSubcategory ? T.yellow : T.accent }}>
+              <div className="w-6 h-6 rounded-full text-xs flex items-center justify-center font-bold shrink-0 transition-colors"
+                style={{ background: !selectedSubcategory ? T.yellow : T.accent, color: !selectedSubcategory ? T.primaryDark || C.primaryDark : C.card }}>
                 {selectedSubcategory
                   ? <Check className="h-3 w-3" />
                   : '!'}
