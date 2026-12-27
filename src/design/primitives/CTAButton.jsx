@@ -11,8 +11,8 @@ import { Loader2 } from 'lucide-react';
  *   destructive — irreversible action. Red.
  *
  * Sizes:
- *   sm  — 32px tall, dense rows / inline actions
- *   md  — 40px tall, default for forms / cards
+ *   sm  — 36px tall, dense rows / inline actions
+ *   md  — 44px tall, default for forms / cards
  *   lg  — 48px tall, page-level primary CTAs
  *   xl  — 56px tall, hero CTAs / mobile primary
  *
@@ -47,10 +47,10 @@ const variantClasses = {
 };
 
 const sizeClasses = {
-  sm: 'h-8 px-3 text-cr-xs gap-1.5',
-  md: 'h-10 px-4 text-cr-sm gap-2',
-  lg: 'h-12 px-5 text-cr-base gap-2',
-  xl: 'h-14 px-6 text-cr-lg gap-2.5',
+  sm: 'h-9 px-3 text-ui-label gap-1.5',
+  md: 'h-11 min-h-[44px] px-4 text-ui-body gap-2',
+  lg: 'h-12 min-h-[44px] px-5 text-ui-body gap-2',
+  xl: 'h-14 min-h-[44px] px-6 text-cr-lg gap-2.5',
 };
 
 const iconSizes = { sm: 14, md: 16, lg: 18, xl: 20 };
@@ -79,7 +79,7 @@ export default function CTAButton({
       disabled={isDisabled}
       className={[
         'inline-flex items-center justify-center',
-        'rounded-cr-md font-cr-semibold',
+        'rounded-ui-control font-medium',
         'transition-all duration-150',
         'active:scale-[0.97]',
         'focus:outline-none focus-visible:ring-2 focus-visible:ring-cr-border-focus-ring focus-visible:ring-offset-2',

@@ -17,9 +17,12 @@
  * It used to be one machine-wide file, which meant a review done in one Claude
  * session could authorize a commit in another — with several sessions open on
  * this repo at once, which is normal here, that is most of the guarantee gone.
- * The full reasoning, and why the session id comes from the environment rather
- * than from the hook payload this script never receives, is in the docblock of
- * commit-gate.cjs.
+ * The full reasoning is in the docblock of commit-gate.cjs. This script never
+ * receives the PreToolUse payload, so it reads CLAUDE_CODE_SESSION_ID and, when
+ * that is absent, CURSOR_CONVERSATION_ID. The gate may resolve the same Cursor
+ * id from payload.session_id when the hook env lacks the conversation variable.
+ * Those two Cursor fields are undocumented: if they ever diverge, the token
+ * this script writes is unspendable and commits fail closed.
  *
  * The path derivation is REQUIRED from commit-gate.cjs rather than copied. If
  * the two ever disagreed, this would cheerfully write a token the gate never
@@ -41,13 +44,17 @@ const sessionId = resolveSessionId();
 if (sessionId === null) {
   process.stderr.write(
     'gatekeeper: NO TOKEN WRITTEN.\n\n' +
-      'CLAUDE_CODE_SESSION_ID is missing or is not a plain identifier, so there is\n' +
-      'no session to scope the token to. Writing one anyway would mean writing a\n' +
-      'shared token that any concurrent session could spend — the exact bug the\n' +
-      'scoping removed — so this refuses instead.\n\n' +
+      'Neither CLAUDE_CODE_SESSION_ID nor CURSOR_CONVERSATION_ID yielded a plain\n' +
+      'identifier, so there is no session to scope the token to. Writing one\n' +
+      'anyway would mean writing a shared token that any concurrent session could\n' +
+      'spend — the exact bug the scoping removed — so this refuses instead.\n\n' +
+      'CLAUDE_CODE_SESSION_ID is authoritative when present: a malformed value is\n' +
+      'rejected and does not fall through to CURSOR_CONVERSATION_ID.\n' +
+      'This script cannot read the hook payload, so payload session_id is not a\n' +
+      'source here.\n\n' +
       'The gate blocks in the same situation, so nothing is silently allowed.\n' +
-      'Check `env | grep CLAUDE_CODE_SESSION_ID` and see resolveSessionId in\n' +
-      '.claude/hooks/commit-gate.cjs.\n'
+      'Check `env | grep -E \'CLAUDE_CODE_SESSION_ID|CURSOR_CONVERSATION_ID\'` and\n' +
+      'see resolveSessionId in .claude/hooks/commit-gate.cjs.\n'
   );
   process.exit(1);
 }

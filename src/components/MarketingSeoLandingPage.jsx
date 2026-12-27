@@ -20,9 +20,11 @@ import MarketingSectionBody from '@/components/MarketingSectionBody';
  *
  * `product` is a productPages entry from marketingContent.js with
  * `landingPage: true` plus: kicker, ctas[], sections[][heading,text],
- * faqKicker, faq[][question,answer]. See Marketing.jsx's `landingPage`
- * branch for how this is wired into routing (routing/metadata/sitemap are
- * unchanged: driven generically by the same productPages array either way).
+ * faqKicker, faq[][question,answer]. A section body may be a string
+ * (one paragraph) or an array of steps (rendered as <ol>). See
+ * Marketing.jsx's `landingPage` branch for how this is wired into
+ * routing (routing/metadata/sitemap are unchanged: driven generically
+ * by the same productPages array either way).
  */
 
 function LandingCtas({ ctas, slug }) {

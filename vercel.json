@@ -145,6 +145,14 @@
       "destination": "/website/guides/vessel-records/index.html"
     },
     {
+      "source": "/website/guides/periodic-service",
+      "destination": "/website/guides/periodic-service/index.html"
+    },
+    {
+      "source": "/website/guides/periodic-service/",
+      "destination": "/website/guides/periodic-service/index.html"
+    },
+    {
       "source": "/website/accessibility",
       "destination": "/website/accessibility/index.html"
     },
@@ -175,6 +183,14 @@
     {
       "source": "/website/test-insurance-reminders/",
       "destination": "/website/test-insurance-reminders/index.html"
+    },
+    {
+      "source": "/website/accident-documentation",
+      "destination": "/website/accident-documentation/index.html"
+    },
+    {
+      "source": "/website/accident-documentation/",
+      "destination": "/website/accident-documentation/index.html"
     },
     {
       "source": "/((?!\\.well-known|assets|icons|sw\\.js|manifest\\.json|.+\\.(?:xml|js|css|json|png|jpg|jpeg|svg|webp|woff2?|ico|pdf|html|map)).*)",
@@ -209,7 +225,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://data.gov.il https://api.anthropic.com https://nominatim.openstreetmap.org https://*.tile.openstreetmap.org https://api.resend.com https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://data.gov.il https://nominatim.openstreetmap.org https://*.tile.openstreetmap.org https://api.resend.com https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
         },
         {
           "key": "X-Frame-Options",
@@ -234,6 +250,10 @@
         {
           "key": "Cross-Origin-Opener-Policy",
           "value": "same-origin-allow-popups"
+        },
+        {
+          "key": "Link",
+          "value": "</website/sitemap.xml>; rel=\"sitemap\"; type=\"application/xml\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\""
         }
       ]
     },
@@ -246,7 +266,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://data.gov.il https://api.anthropic.com https://nominatim.openstreetmap.org https://*.tile.openstreetmap.org https://api.resend.com; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://data.gov.il https://nominatim.openstreetmap.org https://*.tile.openstreetmap.org https://api.resend.com; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
         },
         {
           "key": "X-Robots-Tag",
@@ -294,6 +314,15 @@
         {
           "key": "Service-Worker-Allowed",
           "value": "/"
+        }
+      ]
+    },
+    {
+      "source": "/llms.txt",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
         }
       ]
     }

@@ -22,6 +22,8 @@ import useViewAs from '@/hooks/useViewAs';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import LoadingSpinner from "../components/shared/LoadingSpinner";
 import VehicleImage, { hasVehiclePhoto } from "../components/shared/VehicleImage";
+import SignUpPromptDialog from "../components/shared/SignUpPromptDialog";
+import { isDemoMode } from '@/lib/demoMode';
 
 // First-time walkthrough of the vehicle detail page (cars/motorcycles/etc).
 // Fires once per user the first time they open any non-vessel vehicle.
@@ -175,7 +177,7 @@ function vehicleWord(vt, nn) { return isVesselType(vt, nn) ? 'כלי שייט' :
 
 //  Guest vehicle detail 
 function GuestVehicleDetail({ vehicle, vehicleId }) {
-  const { removeGuestVehicle, guestDocuments } = useAuth();
+  const { isGuest, removeGuestVehicle, guestDocuments } = useAuth();
   const navigate = useNavigate();
   const T = getTheme(vehicle.vehicle_type, vehicle.nickname, vehicle.manufacturer);
   const VehicleIcon = getVehicleIcon(vehicle.vehicle_type, vehicle.nickname, vehicle.manufacturer);
@@ -183,6 +185,15 @@ function GuestVehicleDetail({ vehicle, vehicleId }) {
   const name = vehicle.nickname || [vehicle.manufacturer, vehicle.model].filter(Boolean).join(' ') || vWord;
   const subtitle = [vehicle.manufacturer, vehicle.model, vehicle.year].filter(Boolean).join(' · ');
   const hasPhoto = hasVehiclePhoto(vehicle);
+  // Demo rows use ids like `demo_vehicle_001`, which EditVehicle rejects
+  // (UUID / guest_<uuid> only). Prompt signup instead of sending the guest
+  // into that dead-end. Real guest vehicles keep the existing edit link.
+  // Marketing preview (`/demo`) is also force-guest with demo rows: keep
+  // the EditVehicle link there so Layout can intercept into MarketingDemoGate
+  // instead of opening SignUpPromptDialog / Auth inside the iframe.
+  const isDemo = !!vehicle._isDemo || vehicleId?.startsWith('demo_');
+  const promptSignupForDemoEdit = isGuest && isDemo && !isDemoMode();
+  const [showSignUp, setShowSignUp] = useState(false);
 
   const handleDelete = () => {
     removeGuestVehicle(vehicleId);
@@ -205,7 +216,7 @@ function GuestVehicleDetail({ vehicle, vehicleId }) {
   const inspectionDays = daysUntil(vehicle.inspection_report_expiry_date);
   const needsAction = (testDays !== null && testDays <= 60) || (insDays !== null && insDays <= 60);
   const statusBadge = needsAction
-    ? { label: 'תחזוקה נדרשת', bg: T.yellow, color: T.primary }
+    ? { label: 'תחזוקה נדרשת', bg: T.yellow, color: C.primaryDark }
     : { label: 'תקין', bg: C.successBg, color: '#2E7D32' };
 
   function daysLabel(d) {
@@ -296,12 +307,22 @@ function GuestVehicleDetail({ vehicle, vehicleId }) {
 
       {/* Action buttons - clean, outlined */}
       <div className="px-4 mt-4 flex gap-2 mb-3">
-        <Link to={createPageUrl(`EditVehicle?id=${vehicleId}`)} className="flex-1">
-          <button className="w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+        {promptSignupForDemoEdit ? (
+          <button
+            type="button"
+            onClick={() => setShowSignUp(true)}
+            className="flex-1 w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
             style={{ background: '#fff', color: T.primary, border: `1.5px solid ${T.border}` }}>
             עריכה <Edit className="h-4 w-4" />
           </button>
-        </Link>
+        ) : (
+          <Link to={createPageUrl(`EditVehicle?id=${vehicleId}`)} className="flex-1">
+            <button className="w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+              style={{ background: '#fff', color: T.primary, border: `1.5px solid ${T.border}` }}>
+              עריכה <Edit className="h-4 w-4" />
+            </button>
+          </Link>
+        )}
         <Link to={createPageUrl(`Documents?vehicle_id=${vehicleId}`)}>
           <button className="py-3 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
             style={{ background: '#fff', color: C.gray500, border: `1.5px solid ${C.gray200}` }}>
@@ -378,6 +399,13 @@ function GuestVehicleDetail({ vehicle, vehicleId }) {
           <CorkBoard vehicle={vehicle} isGuest />
         </SafeComponent>
       </div>
+      {promptSignupForDemoEdit && (
+        <SignUpPromptDialog
+          open={showSignUp}
+          onClose={() => setShowSignUp(false)}
+          reason="כדי לערוך את הפרטים, יש להירשם"
+        />
+      )}
     </div>
   );
 }
@@ -845,7 +873,7 @@ function AuthVehicleDetail({ vehicleId, navigate, queryClient }) {
                   type="button"
                   onClick={() => setShareDialogOpen(true)}
                   className="h-8 px-2.5 rounded-xl flex items-center gap-1.5 transition-all active:scale-95"
-                  style={{ background: C.warnIcon, color: '#fff', boxShadow: '0 2px 6px rgba(245,158,11,0.35)' }}
+                  style={{ background: C.warnIcon, color: C.text, boxShadow: '0 2px 6px rgba(245,158,11,0.35)' }}
                   aria-label="שתף את הרכב"
                   title="שיתוף הרכב">
                   <Share2 className="w-3.5 h-3.5" />
@@ -941,7 +969,7 @@ function AuthVehicleDetail({ vehicleId, navigate, queryClient }) {
         {canEdit(role) && !driverReadOnly && (
           <Link to={createPageUrl(`EditVehicle?id=${vehicleId}`)}>
             <button className="py-3 px-4 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
-              style={{ background: T.yellow, color: T.primary, boxShadow: `0 4px 12px ${T.yellow}40` }}>
+              style={{ background: T.yellow, color: C.primaryDark, boxShadow: `0 4px 12px ${T.yellow}40` }}>
               עריכה
               <Edit className="h-4 w-4" />
             </button>

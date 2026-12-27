@@ -16,6 +16,12 @@ def capacitor_pods
   pod 'CapacitorHaptics',             :path => '../../node_modules/@capacitor/haptics'
   pod 'CapacitorKeyboard',            :path => '../../node_modules/@capacitor/keyboard'
   pod 'CapacitorLocalNotifications',  :path => '../../node_modules/@capacitor/local-notifications'
+  # Network — same CocoaPods footgun as push / Sign in with Apple / IAP.
+  # @capacitor/network is in package.json and nativeConnectivity.js uses it,
+  # but cap sync does not add pods. Without this line iOS has no NWPathMonitor
+  # bridge, Network.getStatus() finds no native handler, and offline detection
+  # falls back to navigator.onLine, which WKWebView does not report reliably.
+  pod 'CapacitorNetwork',             :path => '../../node_modules/@capacitor/network'
   pod 'CapacitorPreferences',         :path => '../../node_modules/@capacitor/preferences'
   # Push Notifications — same CocoaPods footgun as Apple Sign-In below.
   # @capacitor/push-notifications is in package.json and Android auto-links

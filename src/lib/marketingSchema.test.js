@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { guides, marketingRoutes, productPages } from './marketingContent';
 import { contentLastModified, sitemapUrlSet } from './marketingDates';
 import {
-  APPLE_STORE_URL, GOOGLE_PLAY_URL, faqJsonLd, guideJsonLd, guidePublishedDates,
+  APPLE_STORE_URL, GOOGLE_PLAY_URL, faqJsonLd, faqPairs, guideJsonLd, guidePublishedDates,
   mobileAppJsonLd, organizationJsonLd, pageJsonLd,
 } from './marketingSchema';
 
@@ -116,7 +116,8 @@ describe('marketing JSON-LD', () => {
       }
     }
     expect(new Set(lastmods).size).toBeGreaterThan(1);
-    expect(lastmods).toContain(contentLastModified['/website/guides/test-reminder']);
+    expect(lastmods).toContain('2026-12-27');
+    expect(contentLastModified['/website/guides/test-reminder']).toBe('2026-12-27');
   });
 
   it('adds a FAQPage only when the page has questions', () => {
@@ -126,6 +127,32 @@ describe('marketing JSON-LD', () => {
     expect(pageJsonLd('x', [])['@graph'].map(n => n['@type'])).toEqual(['BreadcrumbList']);
     expect(pageJsonLd('x', undefined)['@graph'].map(n => n['@type'])).toEqual(['BreadcrumbList']);
     expect(faqJsonLd([['q', 'a']]).mainEntity[0].acceptedAnswer.text).toBe('a');
+  });
+
+  it('normalizes guide FAQ tuples and { q, a } objects, and ignores empty lists', () => {
+    expect(faqPairs(undefined)).toEqual([]);
+    expect(faqPairs([])).toEqual([]);
+    expect(faqPairs([['q1', 'a1']])).toEqual([['q1', 'a1']]);
+    expect(faqPairs([{ q: 'q2', a: 'a2' }])).toEqual([['q2', 'a2']]);
+    for (const slug of ['maintenance-log', 'periodic-service']) {
+      const withFaq = guides.find(guide => guide.slug === slug);
+      expect(withFaq, `${slug} should carry faq`).toBeTruthy();
+      expect(faqPairs(withFaq.faq)).toHaveLength(5);
+      expect(faqJsonLd(faqPairs(withFaq.faq)).mainEntity.map(item => item.name)).toEqual(faqPairs(withFaq.faq).map(([question]) => question));
+      expect(guideJsonLd(withFaq)['@graph'].map(node => node['@type'])).toEqual(['BreadcrumbList', 'Article']);
+    }
+    const testReminder = guides.find(guide => guide.slug === 'test-reminder');
+    expect(testReminder.lastmod).toBe('2026-12-27');
+    expect(contentLastModified['/website/guides/test-reminder']).toBe('2026-12-27');
+    expect(guideJsonLd(testReminder)['@graph'][1].dateModified).toBe('2026-12-27');
+    expect(testReminder.sections.some(([, text]) => text.includes('דצמבר 2026') && text.includes('נבדק: דצמבר 2026'))).toBe(true);
+    expect(testReminder.sections.some(([, text]) => text.includes('אוקטובר 2026'))).toBe(false);
+    expect(faqPairs(testReminder.faq)).toHaveLength(3);
+    expect(faqJsonLd(faqPairs(testReminder.faq)).mainEntity.map(item => item.name)).toEqual(testReminder.faq.map(([question]) => question));
+    for (const guide of guides.filter(item => !faqPairs(item.faq).length)) {
+      expect(guide.faq).toBeUndefined();
+      expect(guideJsonLd(guide)['@graph'].map(node => node['@type'])).toEqual(['BreadcrumbList', 'Article']);
+    }
   });
 
   it('describes the organisation with only what the repo can vouch for', () => {

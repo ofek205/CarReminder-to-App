@@ -87,7 +87,7 @@ export default function BottomNav({ sheetOpen = false }) {
   return (
     <div className="fixed bottom-0 left-0 right-0 lg:hidden"
       style={{
-        background: '#FFFFFF',
+        background: C.card,
         borderTop: `1px solid ${C.gray200}`,
         boxShadow: '0 -2px 12px rgba(0,0,0,0.06)',
         // z-index flips based on which modal is likely open:
@@ -133,6 +133,7 @@ export default function BottomNav({ sheetOpen = false }) {
           const activeBg = tab.isAi ? C.warn : C.primary;
           const activeIconColor = tab.isAi ? C.warnSubtle : C.yellow;
           const activeTextColor = tab.isAi ? C.warnDark : C.primary;
+          const inactiveColor = tab.isAi ? C.warn : C.muted;
           return (
             <Link key={tab.path} to={createPageUrl(tab.path)}
               data-tour={tab.isAi ? 'ai-tab' : undefined}
@@ -149,7 +150,7 @@ export default function BottomNav({ sheetOpen = false }) {
                   border: tab.isAi && !active ? `1.5px solid ${C.warnBg}` : 'none',
                 }}>
                 <tab.icon className="w-5 h-5" strokeWidth={active ? 2.5 : 1.8}
-                  style={{ color: active ? activeIconColor : (tab.isAi ? C.warn : C.gray400) }} />
+                  style={{ color: active ? activeIconColor : inactiveColor }} />
                 {/* The always-on green dot used to imply "online" status for
                     the AI service, which misled users when the service was
                     actually down. The amber border + color already make the
@@ -160,7 +161,7 @@ export default function BottomNav({ sheetOpen = false }) {
                   single truncated line rather than overflowing into the
                   neighbouring tab or disappearing behind the icon. */}
               <span className="text-[10px] font-bold line-clamp-1 truncate text-center max-w-full"
-                style={{ color: active ? activeTextColor : (tab.isAi ? C.warn : C.gray400) }}>
+                style={{ color: active ? activeTextColor : inactiveColor }}>
                 {tab.label}
               </span>
             </Link>

@@ -5,8 +5,7 @@ import react from '@vitejs/plugin-react';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server.js';
-import { marketingRoutes, marketingMetadata } from '../src/lib/marketingContent.js';
-import { sitemapUrlSet } from '../src/lib/marketingDates.js';
+import { marketingRoutes, marketingMetadata, guides, productPages } from '../src/lib/marketingContent.js';
 import { SITE_GTAG_SNIPPET } from '../src/lib/siteGtagSnippet.js';
 
 const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
@@ -26,7 +25,7 @@ const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;
  * requirements have been met" — this is that future collector, and it
  * does not wait for anything. Flagged, not silently decided.
  */
-const GA4_SNIPPET = `<script async src="https://www.googletagmanager.com/gtag/js?id=G-6Q6XS6C8B0"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-6Q6XS6C8B0');</script>`;
+const GA4_SNIPPET = `<script>(function(){var started=false;function start(){if(started||window.__crGtag)return;started=true;window.__crGtag=true;var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=G-6Q6XS6C8B0';document.head.appendChild(s);window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=gtag;gtag('js',new Date());gtag('config','G-6Q6XS6C8B0');}function afterLcp(){if(started)return;if(typeof requestIdleCallback==='function')requestIdleCallback(start,{timeout:1800});else setTimeout(start,1);}try{var po=new PerformanceObserver(function(list){if(list.getEntries().length){try{po.disconnect();}catch(e){}afterLcp();}});po.observe({type:'largest-contentful-paint',buffered:true});}catch(e){}setTimeout(afterLcp,2200);})();</script>`;
 
 // The SPA shell gets SITE_GTAG_SNIPPET during the same build, via
 // transformIndexHtml below. Prerender copies dist/index.html, so every
@@ -34,6 +33,44 @@ const GA4_SNIPPET = `<script async src="https://www.googletagmanager.com/gtag/js
 // head tag is already present, and it must not contain the contiguous
 // gtag URL or each marketing page would show two of them. The config
 // call in GA4_SNIPPET stays exactly as it is.
+
+export async function writeMarketingDiscoveryFiles(output, origin, root) {
+  await fs.writeFile(path.join(output, 'robots.txt'), origin
+    ? `User-agent: *\nAllow: /\nContent-Signal: search=yes, ai-input=yes, ai-train=no\n\nSitemap: ${origin}/website/sitemap.xml\n`
+    : 'User-agent: *\nDisallow: /\n');
+  // llms.txt is production-only, same origin switch as robots.txt.
+  // It must not live in public/: that directory is copied into every
+  // preview build, and a crawlable agent brief on a Disallow host
+  // would advertise pages the rest of the SEO switch is hiding.
+  if (origin) {
+    const llms = await fs.readFile(path.resolve(root, 'scripts/llms.txt.source'));
+    await fs.writeFile(path.join(output, 'llms.txt'), llms);
+  }
+}
+
+/**
+ * Inline boot script for prerendered marketing pages.
+ *
+ * The SPA bundle is deferred until LCP, a pointer, or a key. Until React
+ * hydrates, a native submit would reload the page. The homepage plate form
+ * already survives that window; the test-reminder validity form has to as
+ * well, without putting the plate on the URL.
+ */
+export function buildMarketingDeferSpaLoader(entrySrc, preloads = []) {
+  return `(function(){var started=false;function load(){if(started)return;started=true;${preloads.map(href => `var p=document.createElement('link');p.rel='modulepreload';p.href=${JSON.stringify(href)};p.crossOrigin='';document.head.appendChild(p);`).join('')}var s=document.createElement('script');s.type='module';s.crossOrigin='';s.src=${JSON.stringify(entrySrc)};document.body.appendChild(s);}function afterLcp(){if(started)return;if(typeof requestIdleCallback==='function')requestIdleCallback(load,{timeout:1200});else setTimeout(load,1);}try{var po=new PerformanceObserver(function(list){if(list.getEntries().length){try{po.disconnect();}catch(e){}afterLcp();}});po.observe({type:'largest-contentful-paint',buffered:true});}catch(e){}setTimeout(afterLcp,2500);['pointerdown','keydown'].forEach(function(ev){window.addEventListener(ev,load,{once:true,capture:true});});document.addEventListener('click',function(ev){var t=ev.target;if(!t||!t.closest)return;var btn=t.closest('.cm-menu-toggle');if(btn){var nav=document.getElementById('cm-navigation');if(nav){var open=!nav.classList.contains('is-open');nav.classList.toggle('is-open',open);btn.setAttribute('aria-expanded',open?'true':'false');}}});document.addEventListener('input',function(ev){var t=ev.target;if(!t||t.id!=='cm-test-plate')return;window.__crTestCheckDraft=String(t.value||'');},true);document.addEventListener('submit',function(ev){var form=ev.target;if(!form||!form.classList)return;if(window.__crMarketingHydrated)return;if(form.classList.contains('cm-check-form')){ev.preventDefault();load();var input=form.querySelector('#cm-plate');var plate=String(input&&input.value||'').replace(/[^0-9]/g,'');if(plate.length<4||plate.length>8)return;try{sessionStorage.setItem('vehicle_quick_check_prefill_plate',plate);}catch(e){}location.assign('/website/vehicle-check');return;}if(!form.classList.contains('cm-test-check-form'))return;ev.preventDefault();load();var testInput=form.querySelector('#cm-test-plate');window.__crTestCheckDraft=String(testInput&&testInput.value||'');window.__crTestCheckPending=true;},true);})();`;
+}
+
+function deferMarketingSpa(html) {
+  const entry = html.match(/<script type="module"[^>]*src="(\/assets\/index-[^"]+\.js)"[^>]*><\/script>/);
+  if (!entry) throw new Error('Marketing HTML is missing the SPA entry script');
+  const preloads = [...html.matchAll(/<link rel="modulepreload"[^>]*href="(\/assets\/[^"]+)"[^>]*>/g)].map(match => match[1]);
+  let next = html
+    .replace(/<script type="module"[^>]*src="\/assets\/index-[^"]+\.js"[^>]*><\/script>/, '')
+    .replace(/<link rel="modulepreload"[^>]*>/g, '');
+  const loader = `<script data-cr-defer-spa>${buildMarketingDeferSpaLoader(entry[1], preloads)}</script>`;
+  if (!next.includes('</body>')) throw new Error('Marketing HTML has no </body> for the deferred SPA loader');
+  return next.replace('</body>', `${loader}\n</body>`);
+}
 
 export function marketingPrerender() {
   let config;
@@ -66,6 +103,9 @@ export function marketingPrerender() {
         for (const route of marketingRoutes) {
           const meta = marketingMetadata(route);
           // Never render a lookup or cached report at build time.
+          // Guide pages SSR through Marketing.jsx, including an optional
+          // visible FAQ block and FAQPage JSON-LD when the guide has `faq`.
+          // Guides without `faq` stay unchanged: no extra section, no FAQPage.
           const markup = route === '/website/vehicle-check'
             ? '<main dir="rtl"><h1>בדיקת רכב לפי מספר רישוי</h1><p>הקלידו מספר רישוי באתר כדי לראות את הנתונים הזמינים ולהוריד מסמך.</p><a href="/website#check">לטופס בדיקת הרכב</a></main>'
             : renderToString(React.createElement(StaticRouter, { location: route }, React.createElement(Marketing)));
@@ -124,13 +164,32 @@ export function marketingPrerender() {
             `<meta name="twitter:card" content="summary_large_image" />`,
           ].join('') : '';
           const schema = origin && route !== '/website/vehicle-check' ? `<script id="cm-seo-schema" type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebPage', name: meta.title, description: meta.description, url: origin + route, inLanguage: 'he' }).replaceAll('<', '\\u003c')}</script>` : '';
-          html = html.replace('</head>', `${marketingCss.map(name => `<link rel="stylesheet" href="/assets/${name}" />`).join('')}<meta name="robots" content="${origin && route !== '/website/vehicle-check' ? 'index,follow' : 'noindex,follow'}" /><meta property="og:title" content="${escape(meta.title)}" /><meta property="og:description" content="${escape(meta.description)}" />${social}${canonical}${schema}${GA4_SNIPPET}</head>`);
+          const hebrew400 = assets.find(name => /^rubik-hebrew-400-normal-.*\.woff2$/.test(name));
+          const hebrew700 = assets.find(name => /^rubik-hebrew-700-normal-.*\.woff2$/.test(name));
+          if (!hebrew400 || !hebrew700) throw new Error('Hebrew Rubik 400/700 files were not emitted');
+          const fontPreload = [hebrew400, hebrew700].map(name => `<link rel="preload" href="/assets/${name}" as="font" type="font/woff2" crossorigin />`).join('');
+          const heroPreload = route === '/website'
+            ? '<link rel="preload" as="image" href="/marketing/hero-land-cruiser-800.webp" imagesrcset="/marketing/hero-land-cruiser-390.webp 390w, /marketing/hero-land-cruiser-800.webp 800w, /marketing/hero-land-cruiser.webp 1672w" imagesizes="100vw" fetchpriority="high" />'
+            : '';
+          html = html.replace('</head>', `${marketingCss.map(name => `<link rel="stylesheet" href="/assets/${name}" />`).join('')}${heroPreload}${fontPreload}<meta name="robots" content="${origin && route !== '/website/vehicle-check' ? 'index,follow' : 'noindex,follow'}" /><meta property="og:title" content="${escape(meta.title)}" /><meta property="og:description" content="${escape(meta.description)}" />${social}${canonical}${schema}${GA4_SNIPPET}</head>`);
+          html = deferMarketingSpa(html);
           const destination = path.join(output, route.slice(1), 'index.html');
           await fs.mkdir(path.dirname(destination), { recursive: true });
           await fs.writeFile(destination, html);
         }
         if (origin) {
-          await fs.writeFile(path.join(output, 'website/sitemap.xml'), sitemapUrlSet(origin, marketingRoutes, escape));
+          const lastmodByRoute = {
+            '/website/accident-documentation': '2026-12-27',
+            ...Object.fromEntries([
+              ...guides.filter(item => item.lastmod).map(item => [`/website/guides/${item.slug}`, item.lastmod]),
+              ...productPages.filter(item => item.lastmod).map(item => [`/website/${item.slug}`, item.lastmod]),
+            ]),
+          };
+          const urls = marketingRoutes.filter(route => route !== '/website/vehicle-check').map(route => {
+            const lastmod = lastmodByRoute[route] ? `<lastmod>${escape(lastmodByRoute[route])}</lastmod>` : '';
+            return `<url><loc>${escape(origin + route)}</loc>${lastmod}</url>`;
+          }).join('');
+          await fs.writeFile(path.join(output, 'website/sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
         }
         // robots.txt is emitted here, not shipped from public/, so that the
         // SAME switch that decides index-vs-noindex decides this too. A
@@ -147,9 +206,16 @@ export function marketingPrerender() {
         // the noindex so an externally linked URL drops out of the index.
         // Here there are no external links to protect against, so refusing
         // the crawl outright is both cheaper and stricter.
-        await fs.writeFile(path.join(output, 'robots.txt'), origin
-          ? `User-agent: *\nAllow: /\n\nSitemap: ${origin}/website/sitemap.xml\n`
-          : 'User-agent: *\nDisallow: /\n');
+        await writeMarketingDiscoveryFiles(output, origin, config.root);
+        const vehicleCheckChunk = assets.find(name => /^VehicleCheck-.*\.js$/.test(name));
+        if (vehicleCheckChunk) {
+          const spaPath = path.join(output, 'index.html');
+          let spaHtml = await fs.readFile(spaPath, 'utf8');
+          if (!spaHtml.includes('data-cr-vehicle-check-preload')) {
+            spaHtml = spaHtml.replace('</head>', `<script data-cr-vehicle-check-preload>(function(){var p=location.pathname||"";if(p==="/vehicle-check"||p==="/vehicle-check/"){var l=document.createElement("link");l.rel="modulepreload";l.href="/assets/${vehicleCheckChunk}";l.crossOrigin="";document.head.appendChild(l);}})();</script></head>`);
+            await fs.writeFile(spaPath, spaHtml);
+          }
+        }
         console.info(`Marketing: rendered ${marketingRoutes.length} local pages (${origin ? 'configured canonical origin' : 'noindex preview'}), robots.txt ${origin ? 'allows crawling' : 'disallows all'}.`);
       } finally { await server.close(); }
     },

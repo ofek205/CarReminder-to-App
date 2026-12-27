@@ -584,7 +584,7 @@ export default function VehicleScanWizard({ open, onClose, vehicles = [], accoun
 
             <div className="flex gap-2 pt-2">
               <Button onClick={handleExtract} disabled={!fileUrl || extracting || uploading}
-                className="flex-1 font-bold" style={{ background: C.yellow, color: C.primary }}>
+                className="flex-1 font-bold" style={{ background: C.yellow, color: C.primaryDark }}>
                 {extracting ? <><Loader2 className="h-4 w-4 animate-spin ml-2" />מחלץ פרטים...</> : 'חלץ פרטים'}
               </Button>
               <Button variant="outline" onClick={handleClose} className="border-[#D8E5D9] text-[#7A8A7C]">ביטול</Button>
@@ -661,7 +661,7 @@ export default function VehicleScanWizard({ open, onClose, vehicles = [], accoun
 
             {!duplicateVehicle && (
               <div className="flex flex-col gap-2 pt-2 border-t">
-                <Button onClick={handleConfirmPreview} className="w-full font-bold" style={{ background: C.yellow, color: C.primary }}>
+                <Button onClick={handleConfirmPreview} className="w-full font-bold" style={{ background: C.yellow, color: C.primaryDark }}>
                   <Check className="h-4 w-4 ml-2" />
                   {mode === 'new' ? 'אשר והמשך להשלמה' : 'אשר והמשך להשוואה'}
                 </Button>

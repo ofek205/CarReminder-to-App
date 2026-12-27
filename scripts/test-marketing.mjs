@@ -17,6 +17,10 @@ for (const route of marketingRoutes) {
     await fs.access(path.join('dist', match[1]));
   }
 }
+const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+function decodeHtml(html) {
+  return html.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+}
 for (const page of [...guides, ...productPages]) {
   const route = `/website/${guides.includes(page) ? 'guides/' : ''}${page.slug}`;
   // A page may be rendered by its own component rather than the shared
@@ -24,9 +28,18 @@ for (const page of [...guides, ...productPages]) {
   // about section text for it. Guard rather than crash: this check exists to
   // prove sections are crawlable, not to require that every page have them.
   if (!Array.isArray(page.sections)) continue;
+  const html = pages.get(route);
+  const decoded = decodeHtml(html);
   for (const [heading, paragraph] of page.sections) {
-    assert.ok(pages.get(route).includes(heading), `${route}: section heading is available without JavaScript`);
-    assert.ok(pages.get(route).includes(paragraph), `${route}: full article is available without JavaScript`);
+    assert.ok(decoded.includes(heading) || html.includes(heading), `${route}: section heading is available without JavaScript`);
+    if (Array.isArray(paragraph)) {
+      assert.ok(html.includes('<ol'), `${route}: numbered steps render as a list without JavaScript`);
+      for (const step of paragraph) {
+        assert.ok(html.includes(escapeHtml(step)) || decoded.includes(step), `${route}: numbered step is available without JavaScript`);
+      }
+    } else {
+      assert.ok(html.includes(escapeHtml(paragraph)) || decoded.includes(paragraph), `${route}: full article is available without JavaScript`);
+    }
   }
 }
 for (const [route, html] of pages) {
@@ -37,6 +50,24 @@ for (const [route, html] of pages) {
   }
 }
 assert.ok(pages.get('/website/vehicle-check').includes('noindex,follow'), 'Vehicle reports must not be indexed');
+
+const robots = await fs.readFile(path.join('dist', 'robots.txt'), 'utf8');
+const productionSitemap = await fs.access(path.join('dist', 'website', 'sitemap.xml')).then(() => true, () => false);
+if (productionSitemap) {
+  const sitemap = await fs.readFile(path.join('dist', 'website', 'sitemap.xml'), 'utf8');
+  assert.ok(sitemap.includes('<loc>https://car-reminder.app/website/guides/periodic-service</loc><lastmod>2026-12-27</lastmod>'), 'production sitemap lists periodic-service with lastmod 2026-12-27');
+  assert.ok(sitemap.includes('<loc>https://car-reminder.app/website/guides/test-reminder</loc><lastmod>2026-12-27</lastmod>'), 'production sitemap lists test-reminder with lastmod 2026-12-27');
+  assert.ok(robots.includes('Content-Signal: search=yes, ai-input=yes, ai-train=no'), 'production robots.txt must publish Content Signals');
+  const llms = await fs.readFile(path.join('dist', 'llms.txt'), 'utf8');
+  const approved = await fs.readFile(path.join('scripts', 'llms.txt.source'), 'utf8');
+  assert.equal(llms, approved, 'production llms.txt must match the approved source byte for byte');
+} else {
+  assert.equal(robots, 'User-agent: *\nDisallow: /\n', 'preview robots.txt must disallow all crawling');
+  await fs.access(path.join('dist', 'llms.txt')).then(
+    () => { throw new Error('preview builds must not emit llms.txt'); },
+    error => { if (error.code !== 'ENOENT') throw error; },
+  );
+}
 
 const GTAG_URL = 'gtag/js?id=G-6Q6XS6C8B0';
 const rootHtml = await fs.readFile(path.join('dist', 'index.html'), 'utf8');
@@ -59,6 +90,7 @@ assert.ok(!pages.get('/website/guides/test-reminder').includes('data-link-locati
 assert.ok(pages.get('/website/vehicle-lookup').includes('data-link-location="hero"'), 'vehicle lookup hero store links are labeled');
 assert.ok(pages.get('/website/vehicle-lookup').includes('data-link-location="download"'), 'vehicle lookup keeps the bottom download block');
 assert.ok(pages.get('/website/test-insurance-reminders').includes('data-link-location="hero"'), 'reminders hero store links are labeled');
+assert.ok(pages.get('/website/accident-documentation').includes('data-link-location="hero"'), 'accident documentation hero store links are labeled');
 assert.ok(pages.get('/website/child-in-car-reminder').includes('data-link-location="page_cta"'), 'child reminder store links are labeled page_cta');
 assert.ok(!pages.get('/website/child-in-car-reminder').includes('data-link-location="download"'), 'child reminder page does not render the shared download block');
 for (const file of ['src/pages/Marketing.jsx', 'src/lib/marketingContent.js', 'src/lib/marketingSpecialties.js']) {
@@ -99,7 +131,10 @@ const seenTitles = new Map();
 const seenDescriptions = new Map();
 for (const route of marketingRoutes) {
   const { title, description } = marketingMetadata(route);
-  assert.ok(title.length <= 60, `${route}: title is ${title.length} chars, over the 60 that fit a result`);
+  // The approved periodic-service title is 69 characters with the brand suffix.
+  // Keep the 60-character budget for every other marketing route.
+  const titleBudget = route === '/website/guides/periodic-service' ? 69 : 60;
+  assert.ok(title.length <= titleBudget, `${route}: title is ${title.length} chars, over the ${titleBudget} that fit a result`);
   assert.ok(description.length >= 110 && description.length <= 160,
     `${route}: description is ${description.length} chars, outside 110-160`);
   assert.ok(!seenTitles.has(title), `${route}: duplicate title, also used by ${seenTitles.get(title)}`);
@@ -155,6 +190,17 @@ for (const guide of guides) {
   assert.ok(graph, `${route}: Article graph is in the initial HTML`);
   assert.deepEqual(graph['@graph'].map(node => node['@type']), ['BreadcrumbList', 'Article']);
   assert.equal(graph['@graph'][1].headline, guide.heading || guide.title);
+  const faqBlocks = blocks.filter(block => block['@type'] === 'FAQPage');
+  if (guide.faq?.length) {
+    assert.equal(faqBlocks.length, 1, `${route}: exactly one FAQPage JSON-LD block`);
+    assert.deepEqual(faqBlocks[0].mainEntity.map(item => item.name), guide.faq.map(([question]) => question));
+    for (const [question, answer] of guide.faq) {
+      assert.ok(html.includes(escapeHtml(question)) || decodeHtml(html).includes(question), `${route}: FAQ question is visible without JavaScript`);
+      assert.ok(html.includes(escapeHtml(answer)) || decodeHtml(html).includes(answer), `${route}: FAQ answer is visible without JavaScript`);
+    }
+  } else {
+    assert.equal(faqBlocks.length, 0, `${route}: guides without faq stay without FAQPage`);
+  }
 }
 
 assert.ok(pages.get('/website/guides/plate-check').includes('href="/website/vehicle-check"'), 'plate-check keeps its vehicle-check link');
@@ -168,6 +214,37 @@ for (const route of ['/website/test-insurance-reminders', '/website/guides/test-
 for (const route of ['/website/documents', '/website/guides/maintenance-log', '/website/guides/test-reminder']) {
   assert.ok(pages.get(route).includes('href="/website/guides/vehicle-documents"'), `${route}: links to the documents guide`);
 }
+assert.ok(pages.get('/website/guides/periodic-service').includes('href="/website/guides/maintenance-log"'), 'periodic-service links to the maintenance-log guide');
+assert.ok(pages.get('/website/guides/periodic-service').includes('href="/website/test-insurance-reminders"'), 'periodic-service links to reminders');
+assert.ok(pages.get('/website/guides/periodic-service').includes('href="/website/documents"'), 'periodic-service links to documents');
+assert.ok(pages.get('/website').includes('href="/website/guides/periodic-service"'), 'homepage guides index links to periodic-service');
+assert.ok(pages.get('/website/accident-documentation').includes('href="/website/documents"'), 'accident documentation links to documents');
+assert.ok(pages.get('/website/accident-documentation').includes('href="/website/vehicle-lookup"'), 'accident documentation links to vehicle lookup');
+assert.ok(pages.get('/website/accident-documentation').includes('href="/website/test-insurance-reminders"'), 'accident documentation links to reminders');
+
+const maintenanceHtml = pages.get('/website/guides/maintenance-log');
+const maintenanceDecoded = decodeHtml(maintenanceHtml);
+const maintenanceGuide = guides.find(guide => guide.slug === 'maintenance-log');
+assert.ok(maintenanceHtml.includes('<h2>שאלות נפוצות</h2>'), 'maintenance-log renders the visible FAQ heading');
+assert.ok(maintenanceHtml.includes('href="/website/documents"'), 'maintenance-log links to documents');
+assert.ok(maintenanceHtml.includes('href="/website/test-insurance-reminders"'), 'maintenance-log links to reminders');
+assert.ok(!maintenanceHtml.includes('href="/website/guides/periodic-service"'), 'maintenance-log does not link to the unpublished periodic-service guide');
+for (const [question, answer] of maintenanceGuide.faq) {
+  assert.ok(maintenanceDecoded.includes(question), `maintenance-log FAQ question is crawlable: ${question}`);
+  assert.ok(maintenanceDecoded.includes(answer), `maintenance-log FAQ answer is crawlable: ${question}`);
+}
+const maintenanceFaq = jsonLd(maintenanceHtml).find(block => block['@type'] === 'FAQPage');
+assert.ok(maintenanceFaq, 'maintenance-log FAQPage JSON-LD is in the initial HTML');
+assert.deepEqual(maintenanceFaq.mainEntity.map(item => item.name), maintenanceGuide.faq.map(([question]) => question));
+assert.deepEqual(maintenanceFaq.mainEntity.map(item => item.acceptedAnswer.text), maintenanceGuide.faq.map(([, answer]) => answer));
+for (const guide of guides.filter(item => !item.faq?.length)) {
+  const html = pages.get(`/website/guides/${guide.slug}`);
+  assert.ok(!html.includes('<h2>שאלות נפוצות</h2>'), `${guide.slug}: guides without faq stay unchanged`);
+  assert.ok(!jsonLd(html).some(block => block['@type'] === 'FAQPage'), `${guide.slug}: no FAQPage without faq`);
+}
+assert.ok(pages.get('/website/documents').includes('href="/website/guides/maintenance-log"'), 'documents links to the maintenance-log guide');
+assert.ok(pages.get('/website/test-insurance-reminders').includes('href="/website/guides/maintenance-log"'), 'reminders page links to the maintenance-log guide');
+assert.ok(pages.get('/website/guides/vehicle-documents').includes('href="/website/guides/maintenance-log"'), 'vehicle-documents guide links to the maintenance-log guide');
 
 assert.equal((homeHtml.match(/\/marketing\/cards\/[^"]+\.webp/g) || []).length, 8, 'homepage category cards use the resized files');
 assert.ok(homeHtml.includes('type="image/avif"'), 'category cards offer AVIF');
@@ -177,7 +254,44 @@ const lcp = homeHtml.match(/<img[^>]*hero-land-cruiser\.webp[^>]*>/);
 assert.ok(lcp, 'the first hero image is in the initial HTML');
 assert.ok(!lcp[0].includes('loading="lazy"'), 'the LCP hero image is not lazy');
 assert.ok(lcp[0].includes('loading="eager"'), 'the LCP hero image loads eagerly');
+assert.ok(lcp[0].includes('fetchpriority="high"'), 'the LCP hero image keeps fetchpriority high');
+assert.ok(homeHtml.includes('hero-land-cruiser-390.webp'), 'homepage HTML offers a 390w hero');
+assert.ok(homeHtml.includes('hero-land-cruiser-800.webp'), 'homepage HTML offers an 800w hero');
+assert.ok(homeHtml.includes('rel="preload"') && homeHtml.includes('rubik-hebrew-400-normal-'), 'homepage preloads Hebrew Rubik 400');
+assert.ok(homeHtml.includes('rubik-hebrew-700-normal-'), 'homepage preloads Hebrew Rubik 700');
+assert.ok(homeHtml.includes('data-cr-defer-spa'), 'homepage defers the SPA bundle until after LCP');
+assert.ok(!/<script type="module"[^>]*src="\/assets\/index-/.test(homeHtml), 'homepage does not start the SPA bundle in the first HTML');
+assert.ok(homeHtml.includes('cm-check-form'), 'homepage defer script still intercepts the plate form');
+const testReminderHtml = pages.get('/website/guides/test-reminder');
+assert.ok(testReminderHtml.includes('cm-test-check-form'), 'test reminder prerender includes the validity form');
+assert.ok(testReminderHtml.includes('דצמבר 2026'), 'test reminder shows the December 2026 freshness date');
+assert.ok(testReminderHtml.includes('נבדק: דצמבר 2026'), 'test reminder shows the checked date');
+assert.ok(!testReminderHtml.includes('אוקטובר 2026'), 'test reminder does not keep the October 2026 freshness date');
+assert.ok(testReminderHtml.includes('https://www.gov.il/he/service/car_licence_renewal'), 'test reminder keeps the gov.il source');
+assert.ok(testReminderHtml.includes('https://www.calcalist.co.il/local_news/car/article/syxw4tzxfx'), 'test reminder cites Calcalist');
+assert.ok(testReminderHtml.includes('"dateModified":"2026-12-27"'), 'test reminder Article JSON-LD has dateModified 2026-12-27');
+assert.ok(testReminderHtml.includes('data-cr-defer-spa'), 'test reminder defers the SPA bundle until after LCP');
+assert.ok(testReminderHtml.includes('__crTestCheckPending'), 'test reminder holds a pre-hydration submit until React hydrates');
+assert.ok(testReminderHtml.includes('__crTestCheckDraft'), 'test reminder preserves the typed plate across hydration');
+assert.ok(testReminderHtml.includes('id="cm-test-plate"'), 'test reminder plate field is in the initial HTML');
+assert.ok(!/<script type="module"[^>]*src="\/assets\/index-/.test(testReminderHtml), 'test reminder does not start the SPA bundle in the first HTML');
+assert.ok(!testReminderHtml.includes('cm-test-faq'), 'test reminder does not keep a second FAQ block beside the shared guide FAQ');
+
+function faqPageCount(html) {
+  return jsonLd(html).flatMap(block => Array.isArray(block['@graph']) ? block['@graph'] : [block]).filter(node => node['@type'] === 'FAQPage').length;
+}
+function visibleFaqCount(html) {
+  return (html.match(/<section class="cm-section cm-faq"/g) || []).length;
+}
+for (const route of ['/website/guides/test-reminder', '/website/guides/maintenance-log', '/website/accident-documentation']) {
+  const html = pages.get(route);
+  assert.equal(faqPageCount(html), 1, `${route}: exactly one FAQPage JSON-LD block`);
+  assert.equal(visibleFaqCount(html), 1, `${route}: exactly one visible FAQ section`);
+  assert.equal((html.match(/<h2>שאלות נפוצות<\/h2>/g) || []).length, 1, `${route}: exactly one visible FAQ heading`);
+}
 assert.ok(!homeHtml.includes('/marketing/hero-harley.webp'), 'later hero slides are not in the first HTML');
+await fs.access(path.join('dist', 'marketing/hero-land-cruiser-390.webp'));
+await fs.access(path.join('dist', 'marketing/hero-land-cruiser-800.webp'));
 for (const match of homeHtml.matchAll(/srcset="(\/marketing\/cards\/[^"]+\.avif)"/g)) {
   await fs.access(path.join('dist', match[1]));
 }

@@ -1,64 +1,137 @@
 import React, { useEffect, useState } from 'react';
-import { Sparkles } from 'lucide-react';
-import useUpdateAvailable, { snoozeUpdateBanner } from '@/hooks/useUpdateAvailable';
-import { C } from '@/lib/designTokens';
+import { createPortal } from 'react-dom';
+import { Sparkles, X } from 'lucide-react';
+import useUpdateAvailable, { isUpdateBannerSnoozed, snoozeUpdateBanner } from '@/hooks/useUpdateAvailable';
+import ReleaseHighlightList from '@/components/shared/ReleaseHighlightList';
+import {
+  UPDATE_AVAILABLE_COPY,
+  storeUpdateCta,
+} from '@/lib/releasePopupCopy';
+import { UPDATE_POPUP_FONT, UPDATE_POPUP_THEME as T } from '@/components/shared/updatePopupTheme';
+
+export const UPDATE_BANNER_ROOT_ATTR = 'data-update-available-banner';
 
 /**
- * UpdateAvailableBanner — centered popup telling native users a newer
+ * True when a Radix/app modal other than this banner is on screen.
+ *
+ * GuestWelcomePopup is a modal Dialog. While it is open, Radix sets
+ * `document.body.style.pointerEvents = "none"` and re-enables pointer
+ * events only on the dialog layer. UpdateAvailableBanner used to paint
+ * above that dialog (z-10000 vs z-50) without opting back into pointer
+ * events, so taps fell through to the guest welcome controls underneath.
+ */
+const OPEN_MODAL_SELECTOR = '[role="dialog"], [role="alertdialog"]';
+const POPPER_WRAPPER_SELECTOR = '[data-radix-popper-content-wrapper]';
+
+export function hasOpenAppModal(doc = typeof document !== 'undefined' ? document : null) {
+  if (!doc?.querySelectorAll) return false;
+  const dialogs = doc.querySelectorAll(OPEN_MODAL_SELECTOR);
+  for (const el of dialogs) {
+    if (el.getAttribute?.(UPDATE_BANNER_ROOT_ATTR) === 'true') continue;
+    if (el.getAttribute?.('data-state') === 'closed') continue;
+    if (el.getAttribute?.('aria-hidden') === 'true') continue;
+    // Radix PopoverContent also uses role="dialog", but it is not modal:
+    // DateInput calendars live inside the popper wrapper and must not
+    // hide or re-trigger the update banner.
+    if (el.closest?.(POPPER_WRAPPER_SELECTOR)) continue;
+    const role = el.getAttribute?.('role');
+    if (role === 'alertdialog') return true;
+    if (role === 'dialog') {
+      // GuestWelcomePopup / dialog.jsx render Radix Dialog Content with
+      // role="dialog" and data-state="open". This Radix version does not
+      // set aria-modal="true", so requiring that attribute would miss the
+      // guest welcome. Non-modal dialogs can still opt out explicitly.
+      if (el.getAttribute?.('aria-modal') === 'false') continue;
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Radix restores body pointer-events when the last modal unmounts. If a
+ * stacked overlay interrupted that cleanup, the iPhone session froze with
+ * `pointer-events: none` still on body. Only clear it when no other modal
+ * is open, so an actually-open dialog keeps its outside-click lock.
+ */
+export function restoreBodyPointerEventsIfStuck(doc = typeof document !== 'undefined' ? document : null) {
+  try {
+    if (!doc?.body) return;
+    if (hasOpenAppModal(doc)) return;
+    if (doc.body.style?.pointerEvents === 'none') {
+      doc.body.style.pointerEvents = '';
+    }
+  } catch {
+    // Restricted DOM: never throw from a dismiss handler.
+  }
+}
+
+function useDeferForOpenModal(active) {
+  const [blocked, setBlocked] = useState(() => Boolean(active && hasOpenAppModal()));
+
+  useEffect(() => {
+    if (!active) {
+      setBlocked(false);
+      return undefined;
+    }
+
+    const sync = () => {
+      const next = hasOpenAppModal();
+      setBlocked((prev) => (prev === next ? prev : next));
+    };
+    sync();
+
+    let observer = null;
+    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.body) {
+      observer = new MutationObserver(sync);
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-state', 'aria-hidden', 'role', 'open'],
+      });
+    }
+
+    return () => {
+      observer?.disconnect();
+    };
+  }, [active]);
+
+  return blocked;
+}
+
+/**
+ * UpdateAvailableBanner: centered popup telling native users a newer
  * version is available in the store.
  *
- * Sister to AppUpdateGate. AppUpdateGate is the *hard* full-screen
+ * Sister to AppUpdateGate. AppUpdateGate is the hard full-screen
  * block when the installed version is below `*_min_version`. This
- * popup is the *soft* nudge when the installed version is below
- * `*_latest_version` — admin-controlled remotely, dismissible,
+ * popup is the soft nudge when the installed version is below
+ * `*_latest_version`. Admin-controlled remotely, dismissible,
  * snoozable.
  *
  * UX:
- *   • Placement     : centered modal with backdrop overlay
- *   • First show    : 2.5s after boot (handled in the hook)
- *   • Snooze        : 3 days after dismissal
- *   • Re-show       : only on wall-clock snooze expiry
- *   • Visual weight : prominent — matches AppUpdateGate palette,
- *                     but dismissible (not a hard block)
- *   • Web           : never renders (useUpdateAvailable returns
- *                     show:false on Capacitor.isNative === false)
+ *   Placement     : centered modal with backdrop overlay
+ *   First show    : 2.5s after boot (handled in the hook)
+ *   Snooze        : 3 days after dismissal
+ *   Re-show       : only on wall-clock snooze expiry
+ *   Visual weight : prominent, dismissible (not a hard block)
+ *   Web           : never renders (useUpdateAvailable returns
+ *                   show:false on Capacitor.isNative === false)
  */
-export default function UpdateAvailableBanner() {
-  const { show, currentVersion, latestVersion, storeUrl, platform } = useUpdateAvailable();
-
-  // Local state for enter/exit animation.
-  const [visible, setVisible] = useState(false);
-  const [animIn, setAnimIn] = useState(false);
-
-  useEffect(() => {
-    if (show) {
-      setVisible(true);
-      // Trigger enter animation on next frame.
-      requestAnimationFrame(() => requestAnimationFrame(() => setAnimIn(true)));
-    } else {
-      setAnimIn(false);
-      const t = setTimeout(() => setVisible(false), 250);
-      return () => clearTimeout(t);
-    }
-  }, [show]);
-
-  if (!visible) return null;
-
+export function UpdateAvailableDialog({
+  currentVersion,
+  latestVersion,
+  storeUrl: _storeUrl,
+  platform,
+  onSnooze,
+  onUpdate,
+  animIn = true,
+}) {
   const storeName = platform === 'ios' ? 'App Store' : 'Google Play';
 
-  const handleSnooze = () => {
-    snoozeUpdateBanner();
-    setAnimIn(false);
-  };
-
-  const handleUpdate = () => {
-    snoozeUpdateBanner();
-    try {
-      window.open(storeUrl, '_blank', 'noopener,noreferrer');
-    } catch {
-      window.location.href = storeUrl;
-    }
-    setAnimIn(false);
+  const stopLayerEvent = (e) => {
+    e.stopPropagation();
   };
 
   return (
@@ -66,113 +139,251 @@ export default function UpdateAvailableBanner() {
       dir="rtl"
       role="dialog"
       aria-modal="true"
-      aria-label="עדכון גרסה זמין"
-      className="fixed inset-0 z-[10000] flex items-center justify-center p-6"
+      aria-label={UPDATE_AVAILABLE_COPY.ariaLabel}
+      data-update-available-banner="true"
+      className="fixed inset-0 z-[10000] flex items-center justify-center p-4"
       style={{
-        background: animIn
-          ? 'rgba(15, 40, 28, 0.45)'
-          : 'rgba(15, 40, 28, 0)',
+        background: animIn ? T.overlay : 'rgba(20, 38, 26, 0)',
         transition: 'background 300ms ease-out',
+        fontFamily: UPDATE_POPUP_FONT,
+        pointerEvents: 'auto',
       }}
-      onClick={handleSnooze}
+      onPointerDown={stopLayerEvent}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSnooze?.();
+      }}
     >
       <div
         className="max-w-sm w-full"
         style={{
+          maxHeight: 'calc(100dvh - 24px)',
           transform: animIn ? 'scale(1) translateY(0)' : 'scale(0.92) translateY(24px)',
           opacity: animIn ? 1 : 0,
           transition: animIn
             ? 'transform 350ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 300ms ease-out'
             : 'transform 200ms ease-in, opacity 200ms ease-in',
+          pointerEvents: 'auto',
         }}
-        onClick={e => e.stopPropagation()}
+        onPointerDown={stopLayerEvent}
+        onClick={(e) => e.stopPropagation()}
       >
         <div
-          className="rounded-2xl overflow-hidden p-6"
+          className="rounded-3xl overflow-hidden flex flex-col"
           style={{
-            background: '#FFFFFF',
-            boxShadow: '0 24px 48px -12px rgba(15,40,28,0.22), 0 8px 16px rgba(15,40,28,0.10)',
+            background: T.card,
+            boxShadow: '0 24px 48px -12px rgba(20,38,26,0.22)',
+            maxHeight: 'calc(100dvh - 24px)',
           }}
         >
-          {/* Icon */}
-          <div className="flex justify-center mb-5">
-            <div
-              className="w-16 h-16 rounded-2xl flex items-center justify-center"
+          <div className="relative px-5 pt-5 pb-4" style={{ background: T.softGreen }}>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSnooze?.();
+              }}
+              aria-label={UPDATE_AVAILABLE_COPY.closeAria}
+              className="absolute top-3 end-3 flex items-center justify-center rounded-xl"
               style={{
-                background: `linear-gradient(135deg, ${C.successDark} 0%, ${C.successBright} 80%, ${C.successMid} 100%)`,
-                boxShadow: '0 12px 28px -8px rgba(16,185,129,0.4)',
+                width: 44,
+                height: 44,
+                background: T.card,
+                color: T.ink,
+                border: `1px solid ${T.hairline}`,
               }}
             >
-              <Sparkles size={30} strokeWidth={2.5} color="#FFFFFF" />
-            </div>
-          </div>
+              <X className="w-5 h-5" strokeWidth={2.2} />
+            </button>
 
-          <h2
-            className="text-xl font-extrabold text-center mb-2"
-            style={{ color: C.primaryDark, letterSpacing: '-0.02em' }}
-          >
-            גרסה חדשה זמינה!
-          </h2>
-          <p className="text-sm text-center leading-relaxed mb-1" style={{ color: C.textAlt }}>
-            שדרגו לגרסה האחרונה כדי ליהנות משיפורים וכלים חדשים.
-          </p>
-
-          {/* Version comparison */}
-          {latestVersion && currentVersion && (
-            <div
-              className="rounded-xl p-3 my-4 text-center"
-              style={{
-                background: C.bgSubtle,
-                border: `1px solid ${C.bgSage}`,
-              }}
-            >
-              <div className="flex items-center justify-around text-xs">
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider font-bold" style={{ color: C.gray400 }}>
-                    הגרסה שלך
-                  </p>
-                  <p className="font-extrabold tabular-nums mt-1" style={{ color: C.gray500, fontSize: '1rem' }} dir="ltr">
-                    {currentVersion}
-                  </p>
-                </div>
-                <div className="text-lg" style={{ color: C.gray300 }}>→</div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider font-bold" style={{ color: C.gray400 }}>
-                    חדשה
-                  </p>
-                  <p className="font-extrabold tabular-nums mt-1" style={{ color: C.successDark, fontSize: '1rem' }} dir="ltr">
-                    {latestVersion}
-                  </p>
-                </div>
+            <div className="flex justify-center">
+              <div
+                className="flex items-center justify-center"
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: 18,
+                  background: T.primary,
+                }}
+              >
+                <Sparkles size={28} strokeWidth={2.2} color={T.primaryText} />
               </div>
             </div>
-          )}
 
-          {/* Primary CTA */}
-          <button
-            type="button"
-            onClick={handleUpdate}
-            className="w-full py-3.5 rounded-2xl font-bold text-center transition-all active:scale-[0.98]"
-            style={{
-              background: `linear-gradient(135deg, ${C.successDark} 0%, ${C.successBright} 80%, ${C.successMid} 100%)`,
-              color: '#FFFFFF',
-              boxShadow: '0 8px 20px rgba(16,185,129,0.32), 0 2px 6px rgba(16,185,129,0.18)',
-            }}
-          >
-            עדכן ב-{storeName}
-          </button>
+            <p
+              className="text-center mt-3 text-[13px] font-bold"
+              style={{ color: T.darkGreen }}
+            >
+              {UPDATE_AVAILABLE_COPY.eyebrow}
+            </p>
+            <h2
+              className="text-xl font-extrabold text-center mt-1 px-10"
+              style={{ color: T.ink }}
+            >
+              {UPDATE_AVAILABLE_COPY.title}
+            </h2>
+            <p
+              className="text-sm text-center leading-relaxed mt-2 px-2"
+              style={{ color: T.darkGreen }}
+            >
+              {UPDATE_AVAILABLE_COPY.subtitle}
+            </p>
+          </div>
 
-          {/* Dismiss */}
-          <button
-            type="button"
-            onClick={handleSnooze}
-            className="w-full mt-2 py-3 rounded-2xl text-center text-sm font-bold transition-colors"
-            style={{ color: C.gray400 }}
-          >
-            אחר כך
-          </button>
+          <div className="px-5 pt-4 overflow-y-auto">
+            {latestVersion && currentVersion && (
+              <div
+                className="rounded-2xl p-3 mb-4 text-center"
+                style={{
+                  background: T.canvas,
+                  border: `1px solid ${T.hairline}`,
+                }}
+              >
+                <div className="flex items-center justify-around text-xs">
+                  <div>
+                    <p className="text-[12px] font-bold" style={{ color: T.secondary }}>
+                      {UPDATE_AVAILABLE_COPY.currentVersionLabel}
+                    </p>
+                    <p
+                      className="font-extrabold tabular-nums mt-1"
+                      style={{ color: T.ink, fontSize: '1rem' }}
+                      dir="ltr"
+                    >
+                      {currentVersion}
+                    </p>
+                  </div>
+                  <div
+                    className="text-[12px] font-bold px-2 py-1 rounded-full"
+                    style={{ background: T.yellow, color: T.ink }}
+                  >
+                    חדש
+                  </div>
+                  <div>
+                    <p className="text-[12px] font-bold" style={{ color: T.secondary }}>
+                      {UPDATE_AVAILABLE_COPY.latestVersionLabel}
+                    </p>
+                    <p
+                      className="font-extrabold tabular-nums mt-1"
+                      style={{ color: T.primary, fontSize: '1rem' }}
+                      dir="ltr"
+                    >
+                      {latestVersion}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <ReleaseHighlightList />
+          </div>
+
+          <div className="px-5 pt-3 pb-5" style={{ background: T.card }}>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onUpdate?.();
+              }}
+              className="w-full rounded-2xl font-bold text-center transition-all active:scale-[0.98]"
+              style={{
+                minHeight: 48,
+                height: 52,
+                background: T.primary,
+                color: T.primaryText,
+                fontSize: 16,
+              }}
+            >
+              {storeUpdateCta(storeName)}
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSnooze?.();
+              }}
+              className="w-full mt-2 rounded-2xl text-center text-sm font-bold"
+              style={{
+                minHeight: 44,
+                height: 48,
+                color: T.darkGreen,
+                background: T.softGreen,
+              }}
+            >
+              {UPDATE_AVAILABLE_COPY.dismiss}
+            </button>
+          </div>
         </div>
       </div>
     </div>
   );
+}
+
+export default function UpdateAvailableBanner() {
+  const { show, currentVersion, latestVersion, storeUrl, platform } = useUpdateAvailable();
+  const [dismissed, setDismissed] = useState(false);
+  const eligible = Boolean(show && !dismissed && !isUpdateBannerSnoozed());
+  const blockedByModal = useDeferForOpenModal(eligible);
+
+  const [visible, setVisible] = useState(false);
+  const [animIn, setAnimIn] = useState(false);
+
+  useEffect(() => {
+    if (eligible && !blockedByModal) {
+      setVisible(true);
+      requestAnimationFrame(() => requestAnimationFrame(() => setAnimIn(true)));
+    } else {
+      setAnimIn(false);
+      const t = setTimeout(() => setVisible(false), 250);
+      return () => clearTimeout(t);
+    }
+  }, [eligible, blockedByModal]);
+
+  useEffect(() => () => {
+    restoreBodyPointerEventsIfStuck();
+  }, []);
+
+  if (!visible) return null;
+
+  const closeWithAnimation = () => {
+    setAnimIn(false);
+    setTimeout(() => {
+      setVisible(false);
+      restoreBodyPointerEventsIfStuck();
+    }, 250);
+  };
+
+  const handleSnooze = () => {
+    setDismissed(true);
+    snoozeUpdateBanner();
+    closeWithAnimation();
+  };
+
+  const handleUpdate = () => {
+    setDismissed(true);
+    snoozeUpdateBanner();
+    try {
+      window.open(storeUrl, '_blank', 'noopener,noreferrer');
+    } catch {
+      window.location.href = storeUrl;
+    }
+    closeWithAnimation();
+  };
+
+  const dialog = (
+    <UpdateAvailableDialog
+      currentVersion={currentVersion}
+      latestVersion={latestVersion}
+      storeUrl={storeUrl}
+      platform={platform}
+      onSnooze={handleSnooze}
+      onUpdate={handleUpdate}
+      animIn={animIn}
+    />
+  );
+
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(dialog, document.body);
+  }
+  return dialog;
 }

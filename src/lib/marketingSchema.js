@@ -91,6 +91,22 @@ function faqPage(pairs) {
   };
 }
 
+/**
+ * Normalize an optional FAQ list to the [question, answer] pairs that
+ * faqJsonLd and the visible <details> blocks already share.
+ *
+ * Product pages store tuples. Guide content may also pass { q, a }.
+ * An absent or empty list returns [], so callers can keep rendering
+ * nothing and emitting no FAQPage.
+ */
+export function faqPairs(faq) {
+  if (!Array.isArray(faq) || faq.length === 0) return [];
+  return faq.map(item => {
+    if (Array.isArray(item)) return [item[0], item[1]];
+    return [item?.q ?? item?.question, item?.a ?? item?.answer];
+  }).filter(([question, answer]) => question && answer);
+}
+
 export function organizationJsonLd() {
   return { '@context': 'https://schema.org', ...organization() };
 }
@@ -135,7 +151,7 @@ export function mobileAppJsonLd() {
 export function guideJsonLd(article) {
   const name = article.heading || article.title;
   const published = GUIDE_PUBLISHED[article.slug];
-  const mapped = contentLastModified[`/website/guides/${article.slug}`];
+  const mapped = article.lastmod || contentLastModified[`/website/guides/${article.slug}`];
   const modified = published && mapped && mapped >= published ? mapped : undefined;
   return {
     '@context': 'https://schema.org',

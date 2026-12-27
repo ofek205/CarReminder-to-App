@@ -20,8 +20,8 @@ export default function GuestVehicleCard({ vehicle, onRegisterClick }) {
       <Card className="p-4 sm:p-5 border border-dashed rounded-2xl cursor-pointer hover:shadow-md transition-all"
         style={{ borderColor: T.border, background: `${T.light}60` }}>
         <div className="flex items-center gap-3" dir="rtl">
-          <div className="w-14 h-14 rounded-xl bg-white flex items-center justify-center shrink-0 shadow-sm"
-            style={{ border: `1px solid ${T.border}` }}>
+          <div className="w-14 h-14 rounded-xl flex items-center justify-center shrink-0 shadow-sm"
+            style={{ background: T.card, border: `1px solid ${T.border}` }}>
             <VehicleIcon className="w-7 h-7" style={{ color: T.accent }} />
           </div>
           <div className="flex-1 min-w-0">

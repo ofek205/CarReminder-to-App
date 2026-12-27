@@ -28,7 +28,7 @@ export const contentLastModified = {
   '/website/guides/engine-hours': '2026-09-12',
   '/website/guides/equipment-documents': '2026-09-12',
   '/website/guides/collector-status': '2026-09-12',
-  '/website/guides/test-reminder': '2026-10-18',
+  '/website/guides/test-reminder': '2026-12-27',
   '/website/guides/vehicle-documents': '2026-09-12',
   '/website/guides/maintenance-log': '2026-09-25',
   '/website/guides/plate-check': '2026-09-25',

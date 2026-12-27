@@ -32,15 +32,15 @@ const SheetOverlay = React.forwardRef(({ className, ...props }, ref) => (
 SheetOverlay.displayName = SheetPrimitive.Overlay.displayName
 
 const sheetVariants = cva(
-  "fixed gap-4 bg-background p-6 shadow-lg transition-transform ease-in-out data-[state=closed]:duration-300 data-[state=open]:duration-500",
+  "fixed gap-4 bg-background p-6 shadow-ui-float transition-transform ease-in-out data-[state=closed]:duration-300 data-[state=open]:duration-500",
   {
     variants: {
       side: {
-        top: "inset-x-0 top-0 border-b data-[state=closed]:-translate-y-full data-[state=open]:translate-y-0",
+        top: "inset-x-0 top-0 border-b rounded-b-ui-surface data-[state=closed]:-translate-y-full data-[state=open]:translate-y-0",
         // Bottom sheet pads its lower edge by the safe-area inset so action
         // buttons / last fields clear the Android nav bar + iOS home indicator.
         bottom:
-          "inset-x-0 bottom-0 border-t pb-[calc(1.5rem+var(--inset-bottom,env(safe-area-inset-bottom,0px)))] data-[state=closed]:translate-y-full data-[state=open]:translate-y-0",
+          "inset-x-0 bottom-0 border-t rounded-t-ui-surface pb-[calc(1.5rem+var(--inset-bottom,env(safe-area-inset-bottom,0px)))] data-[state=closed]:translate-y-full data-[state=open]:translate-y-0",
         // Side panels match the overlay: bottom stops ~78px above the
         // viewport so the mobile BottomNav peeks out beneath them.
         left: "top-0 bottom-[calc(78px+var(--inset-bottom,env(safe-area-inset-bottom,4px)))] lg:bottom-0 left-0 w-3/4 border-r data-[state=closed]:-translate-x-full data-[state=open]:translate-x-0 sm:max-w-sm",
@@ -59,7 +59,7 @@ const SheetContent = React.forwardRef(({ side = "right", className, children, ..
     <SheetOverlay />
     <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} style={{ zIndex: 10002 }} {...props}>
       <SheetPrimitive.Close
-        className="absolute left-3 top-3 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-gray-100 text-gray-500 transition-colors hover:bg-gray-200 focus:outline-none disabled:pointer-events-none">
+        className="absolute left-3 top-1 z-10 flex h-11 w-11 items-center justify-center rounded-ui-pill bg-gray-100 text-gray-500 transition-colors hover:bg-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none">
         <X className="h-3.5 w-3.5" />
         <span className="sr-only">Close</span>
       </SheetPrimitive.Close>
@@ -92,7 +92,7 @@ SheetFooter.displayName = "SheetFooter"
 const SheetTitle = React.forwardRef(({ className, ...props }, ref) => (
   <SheetPrimitive.Title
     ref={ref}
-    className={cn("text-lg font-semibold text-foreground", className)}
+    className={cn("ui-card-title text-foreground", className)}
     {...props} />
 ))
 SheetTitle.displayName = SheetPrimitive.Title.displayName
@@ -100,7 +100,7 @@ SheetTitle.displayName = SheetPrimitive.Title.displayName
 const SheetDescription = React.forwardRef(({ className, ...props }, ref) => (
   <SheetPrimitive.Description
     ref={ref}
-    className={cn("text-sm text-muted-foreground", className)}
+    className={cn("text-ui-body font-normal text-muted-foreground", className)}
     {...props} />
 ))
 SheetDescription.displayName = SheetPrimitive.Description.displayName

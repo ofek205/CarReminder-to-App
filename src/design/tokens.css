@@ -41,29 +41,29 @@
    * from when adding new semantic tokens.
    */
 
-  /* Primary — deep forest green (CarReminder brand) */
-  --cr-green-50:  #F0F7F1;
-  --cr-green-100: #E8F2EA;
-  --cr-green-200: #D8E5D9;
-  --cr-green-300: #B7CDBA;
-  --cr-green-400: #7FA587;
-  --cr-green-500: #4A8C5C;
-  --cr-green-600: #3A6B42;
-  --cr-green-700: #2D5233;
-  --cr-green-800: #1E3D24;
-  --cr-green-900: #1C2E20;
+  /* Primary — logo forest green (CarReminder brand, Direction A) */
+  --cr-green-50:  #F4F7F3;
+  --cr-green-100: #E3F2E6;
+  --cr-green-200: #C5E0CB;
+  --cr-green-300: #8FBE9A;
+  --cr-green-400: #4E9A62;
+  --cr-green-500: #2E9E48;
+  --cr-green-600: #1F7A3A;
+  --cr-green-700: #1F7A3A;
+  --cr-green-800: #0F3D22;
+  --cr-green-900: #14261A;
 
-  /* Accent — warm amber */
+  /* Accent — logo yellow */
   --cr-amber-50:  #FFFBEB;
-  --cr-amber-100: #FEF3C7;
-  --cr-amber-200: #FDE68A;
-  --cr-amber-300: #FCD34D;
-  --cr-amber-400: #FBBF24;
-  --cr-amber-500: #FFBF00;
-  --cr-amber-600: #D97706;
-  --cr-amber-700: #B45309;
-  --cr-amber-800: #92400E;
-  --cr-amber-900: #78350F;
+  --cr-amber-100: #FFF3D1;
+  --cr-amber-200: #F6E2A0;
+  --cr-amber-300: #F5D56A;
+  --cr-amber-400: #F2C230;
+  --cr-amber-500: #F2C230;
+  --cr-amber-600: #C49A18;
+  --cr-amber-700: #7A5200;
+  --cr-amber-800: #7A5200;
+  --cr-amber-900: #5C3E00;
 
   /* Neutrals — UI grays */
   --cr-gray-0:    #FFFFFF;
@@ -79,13 +79,13 @@
   --cr-gray-900:  #111827;
 
   /* Status — red (danger) */
-  --cr-red-50:    #FEF2F2;
-  --cr-red-100:   #FEE2E2;
-  --cr-red-200:   #FECACA;
-  --cr-red-500:   #EF4444;
-  --cr-red-600:   #DC2626;
-  --cr-red-700:   #B91C1C;
-  --cr-red-800:   #991B1B;
+  --cr-red-50:    #FDE7E5;
+  --cr-red-100:   #F8D0CD;
+  --cr-red-200:   #F0B0AB;
+  --cr-red-500:   #D6453D;
+  --cr-red-600:   #B3261E;
+  --cr-red-700:   #B3261E;
+  --cr-red-800:   #8C1D18;
 
   /* Status — blue (info) */
   --cr-blue-50:   #EFF6FF;
@@ -118,55 +118,63 @@
    */
 
   /* Brand */
-  --cr-brand-primary:        var(--cr-green-700);
-  --cr-brand-primary-hover:  var(--cr-green-800);
-  --cr-brand-primary-soft:   var(--cr-green-100);
-  --cr-brand-accent:         var(--cr-amber-500);
-  --cr-brand-accent-hover:   var(--cr-amber-600);
+  --cr-brand-primary:        #1F7A3A;
+  --cr-brand-primary-hover:  #0F3D22;
+  --cr-brand-primary-soft:   #E3F2E6;
+  --cr-brand-vivid:          #2E9E48; /* icons and large surfaces only */
+  --cr-brand-deep:           #0F3D22;
+  --cr-brand-accent:         #F2C230;
+  --cr-brand-accent-hover:   #C49A18;
 
   /* Text */
-  --cr-text-primary:         var(--cr-gray-900);
-  --cr-text-secondary:       var(--cr-gray-600);
-  --cr-text-muted:           var(--cr-gray-500);
+  --cr-text-primary:         #14261A;
+  --cr-text-secondary:       #5F6F63;
+  --cr-text-muted:           #5F6F63;
   --cr-text-disabled:        var(--cr-gray-400);
   --cr-text-on-brand:        #FFFFFF;
-  --cr-text-link:            var(--cr-green-700);
-  --cr-text-on-elevated:     var(--cr-gray-900);
+  --cr-text-link:            #1F7A3A;
+  --cr-text-on-elevated:     #14261A;
 
   /* Surfaces (backgrounds) */
-  --cr-surface-canvas:       #FFFFFF;        /* page background */
-  --cr-surface-subtle:       var(--cr-gray-50);   /* alt page background */
+  --cr-surface-canvas:       #F4F7F3;        /* page background */
+  --cr-surface-subtle:       #EEF1EE;        /* alt page background */
   --cr-surface-card:         #FFFFFF;        /* card background */
   --cr-surface-elevated:     #FFFFFF;        /* dialog / popover */
-  --cr-surface-overlay:      rgba(17, 24, 39, 0.55);  /* modal scrim */
-  --cr-surface-brand-soft:   var(--cr-green-50);  /* tinted brand container */
+  --cr-surface-overlay:      rgba(20, 38, 26, 0.55);  /* modal scrim */
+  --cr-surface-brand-soft:   #E3F2E6;  /* tinted brand container */
   --cr-surface-input:        #FFFFFF;
-  --cr-surface-input-focus:  var(--cr-gray-50);
+  --cr-surface-input-focus:  #F4F7F3;
 
   /* Borders */
-  --cr-border-subtle:        var(--cr-gray-100);
-  --cr-border-default:       var(--cr-gray-200);
-  --cr-border-strong:        var(--cr-gray-300);
-  --cr-border-brand:         var(--cr-green-700);
-  --cr-border-focus-ring:    var(--cr-green-500);
+  --cr-border-subtle:        #EEF1EE;
+  --cr-border-default:       #D5DDD6;
+  --cr-border-strong:        #B7C4BA;
+  --cr-border-brand:         #1F7A3A;
+  --cr-border-focus-ring:    #2E9E48;
 
   /* Status — Success */
-  --cr-status-ok-bg:         #E8F5E9;
-  --cr-status-ok-fg:         #1B5E20;
-  --cr-status-ok-border:     #BBDEFB;
-  --cr-status-ok-solid:      #2E7D32;
+  --cr-status-ok-bg:         #E3F2E6;
+  --cr-status-ok-fg:         #176B32;
+  --cr-status-ok-border:     #B7D8C0;
+  --cr-status-ok-solid:      #176B32;
 
   /* Status — Warning (insurance/test approaching) */
-  --cr-status-warn-bg:       var(--cr-amber-100);
-  --cr-status-warn-fg:       var(--cr-amber-800);
-  --cr-status-warn-border:   var(--cr-amber-200);
-  --cr-status-warn-solid:    var(--cr-amber-600);
+  --cr-status-warn-bg:       #FFF3D1;
+  --cr-status-warn-fg:       #7A5200;
+  --cr-status-warn-border:   #F0D48A;
+  --cr-status-warn-solid:    #7A5200;
 
   /* Status — Danger (overdue/expired) */
-  --cr-status-danger-bg:     var(--cr-red-50);
-  --cr-status-danger-fg:     var(--cr-red-700);
-  --cr-status-danger-border: var(--cr-red-200);
-  --cr-status-danger-solid:  var(--cr-red-600);
+  --cr-status-danger-bg:     #FDE7E5;
+  --cr-status-danger-fg:     #B3261E;
+  --cr-status-danger-border: #F0B0AB;
+  --cr-status-danger-solid:  #B3261E;
+
+  /* Status — Neutral */
+  --cr-status-neutral-bg:     #EEF1EE;
+  --cr-status-neutral-fg:     #4B5D50;
+  --cr-status-neutral-border: #D5DDD6;
+  --cr-status-neutral-solid:  #4B5D50;
 
   /* Status — Info (neutral/informational) */
   --cr-status-info-bg:       var(--cr-blue-50);
