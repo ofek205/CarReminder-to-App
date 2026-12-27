@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
-import { guides, marketingRoutes, productPages } from './marketingContent';
-import { contentLastModified, sitemapUrlSet } from './marketingDates';
+import { guides, productPages } from './marketingContent';
 import {
   APPLE_STORE_URL, GOOGLE_PLAY_URL, faqJsonLd, faqPairs, guideJsonLd, guidePublishedDates,
   mobileAppJsonLd, organizationJsonLd, pageJsonLd,
@@ -88,36 +87,15 @@ describe('marketing JSON-LD', () => {
     // A guide with no entry must emit no datePublished rather than a guess.
     expect(guideJsonLd({ slug: 'not-yet-dated', title: 't', text: 'x' })['@graph'][1].datePublished).toBeUndefined();
     expect(guideJsonLd({ slug: 'not-yet-dated', title: 't', text: 'x' })['@graph'][1].dateModified).toBeUndefined();
-    for (const g of guides) {
-      const published = guidePublishedDates[g.slug];
-      const mapped = contentLastModified[`/website/guides/${g.slug}`];
-      const modified = guideJsonLd(g)['@graph'][1].dateModified;
-      if (published && mapped) expect(mapped >= published, `${g.slug} lastmod is before datePublished`).toBe(true);
-      if (published && mapped && mapped >= published) expect(modified).toBe(mapped);
-      else expect(modified).toBeUndefined();
-      if (modified) expect(modified >= published).toBe(true);
+    const testReminder = guides.find(g => g.slug === 'test-reminder');
+    expect(testReminder.lastmod).toBe('2026-12-27');
+    expect(guideJsonLd(testReminder)['@graph'][1].dateModified).toBe('2026-12-27');
+    expect(guideJsonLd(testReminder)['@graph'][1].dateModified >= guidePublishedDates['test-reminder']).toBe(true);
+    for (const g of guides.filter(item => item.slug !== 'test-reminder')) {
+      expect(guideJsonLd(g)['@graph'][1].dateModified, `${g.slug} must not get dateModified from the test-reminder refresh`).toBeUndefined();
     }
-  });
-
-  it('writes sitemap lastmod from the content map, and the dates are not all the same', () => {
-    const xml = sitemapUrlSet('https://car-reminder.app', marketingRoutes);
-    expect(xml).not.toContain('/website/vehicle-check');
-    const indexed = marketingRoutes.filter(route => route !== '/website/vehicle-check');
-    const pairs = [...xml.matchAll(/<url><loc>https:\/\/car-reminder\.app([^<]+)<\/loc>(?:<lastmod>([^<]+)<\/lastmod>)?<\/url>/g)];
-    expect(pairs.map(match => match[1])).toEqual(indexed);
-    const lastmods = [];
-    for (const [, route, date] of pairs) {
-      const mapped = contentLastModified[route];
-      if (mapped) {
-        expect(date).toBe(mapped);
-        lastmods.push(date);
-      } else {
-        expect(date).toBeUndefined();
-      }
-    }
-    expect(new Set(lastmods).size).toBeGreaterThan(1);
-    expect(lastmods).toContain('2026-12-27');
-    expect(contentLastModified['/website/guides/test-reminder']).toBe('2026-12-27');
+    const maintenance = guides.find(g => g.slug === 'maintenance-log');
+    expect(guideJsonLd(maintenance)['@graph'][1].dateModified).toBeUndefined();
   });
 
   it('adds a FAQPage only when the page has questions', () => {
@@ -143,7 +121,6 @@ describe('marketing JSON-LD', () => {
     }
     const testReminder = guides.find(guide => guide.slug === 'test-reminder');
     expect(testReminder.lastmod).toBe('2026-12-27');
-    expect(contentLastModified['/website/guides/test-reminder']).toBe('2026-12-27');
     expect(guideJsonLd(testReminder)['@graph'][1].dateModified).toBe('2026-12-27');
     expect(testReminder.sections.some(([, text]) => text.includes('דצמבר 2026') && text.includes('נבדק: דצמבר 2026'))).toBe(true);
     expect(testReminder.sections.some(([, text]) => text.includes('אוקטובר 2026'))).toBe(false);

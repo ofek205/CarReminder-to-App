@@ -270,6 +270,10 @@ assert.ok(!testReminderHtml.includes('אוקטובר 2026'), 'test reminder does
 assert.ok(testReminderHtml.includes('https://www.gov.il/he/service/car_licence_renewal'), 'test reminder keeps the gov.il source');
 assert.ok(testReminderHtml.includes('https://www.calcalist.co.il/local_news/car/article/syxw4tzxfx'), 'test reminder cites Calcalist');
 assert.ok(testReminderHtml.includes('"dateModified":"2026-12-27"'), 'test reminder Article JSON-LD has dateModified 2026-12-27');
+const testReminderFaq = jsonLd(testReminderHtml).flatMap(block => Array.isArray(block['@graph']) ? block['@graph'] : [block]).filter(node => node['@type'] === 'FAQPage');
+assert.equal(testReminderFaq.length, 1, 'test reminder has exactly one FAQPage JSON-LD block');
+assert.equal(testReminderFaq[0].mainEntity.length, 3, 'test reminder FAQPage has the 3 approved questions');
+assert.ok(!pages.get('/website/guides/maintenance-log').includes('dateModified'), 'maintenance-log JSON-LD does not receive a dateModified from the test-reminder refresh');
 assert.ok(testReminderHtml.includes('data-cr-defer-spa'), 'test reminder defers the SPA bundle until after LCP');
 assert.ok(testReminderHtml.includes('__crTestCheckPending'), 'test reminder holds a pre-hydration submit until React hydrates');
 assert.ok(testReminderHtml.includes('__crTestCheckDraft'), 'test reminder preserves the typed plate across hydration');

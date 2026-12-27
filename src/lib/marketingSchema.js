@@ -1,5 +1,3 @@
-import { contentLastModified } from './marketingDates.js';
-
 // Structured data for the marketing site. Only fields that can be checked
 // in this repo are included.
 //
@@ -41,11 +39,10 @@ const ARTICLE_IMAGE = `${SITE_ORIGIN}/marketing/og-main.jpg`;
  * default and it is deliberate: a missing date costs a recommended field, a
  * wrong one misstates when the page existed.
  *
- * dateModified comes from contentLastModified in marketingDates.js, and only
- * when that date is present and not earlier than datePublished. A guide with
- * no map entry, or a content date from before it was public, emits no
- * dateModified. Whoever changes a guide updates the map. A date that is never
- * updated is a false freshness signal.
+ * dateModified is emitted only for test-reminder, from that guide's lastmod,
+ * and only when lastmod is not earlier than datePublished. Every other guide
+ * stays without dateModified. A date that is never updated is a false
+ * freshness signal.
  */
 const GUIDE_PUBLISHED = {
   'engine-hours': '2026-09-12',
@@ -151,8 +148,12 @@ export function mobileAppJsonLd() {
 export function guideJsonLd(article) {
   const name = article.heading || article.title;
   const published = GUIDE_PUBLISHED[article.slug];
-  const mapped = article.lastmod || contentLastModified[`/website/guides/${article.slug}`];
-  const modified = published && mapped && mapped >= published ? mapped : undefined;
+  // Only the test-reminder guide was refreshed in this change. Other guides
+  // keep the staging JSON-LD, including guides that already carry lastmod
+  // for the sitemap.
+  const modified = article.slug === 'test-reminder' && published && article.lastmod && article.lastmod >= published
+    ? article.lastmod
+    : undefined;
   return {
     '@context': 'https://schema.org',
     '@graph': [
