@@ -22,6 +22,7 @@ import useViewAs from '@/hooks/useViewAs';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import LoadingSpinner from "../components/shared/LoadingSpinner";
 import VehicleImage, { hasVehiclePhoto } from "../components/shared/VehicleImage";
+import SignUpPromptDialog from "../components/shared/SignUpPromptDialog";
 
 // First-time walkthrough of the vehicle detail page (cars/motorcycles/etc).
 // Fires once per user the first time they open any non-vessel vehicle.
@@ -183,6 +184,11 @@ function GuestVehicleDetail({ vehicle, vehicleId }) {
   const name = vehicle.nickname || [vehicle.manufacturer, vehicle.model].filter(Boolean).join(' ') || vWord;
   const subtitle = [vehicle.manufacturer, vehicle.model, vehicle.year].filter(Boolean).join(' · ');
   const hasPhoto = hasVehiclePhoto(vehicle);
+  // Demo rows use ids like `demo_vehicle_001`, which EditVehicle rejects
+  // (UUID / guest_<uuid> only). Prompt signup instead of sending the guest
+  // into that dead-end. Real guest vehicles keep the existing edit link.
+  const isDemo = !!vehicle._isDemo || vehicleId?.startsWith('demo_');
+  const [showSignUp, setShowSignUp] = useState(false);
 
   const handleDelete = () => {
     removeGuestVehicle(vehicleId);
@@ -296,12 +302,22 @@ function GuestVehicleDetail({ vehicle, vehicleId }) {
 
       {/* Action buttons - clean, outlined */}
       <div className="px-4 mt-4 flex gap-2 mb-3">
-        <Link to={createPageUrl(`EditVehicle?id=${vehicleId}`)} className="flex-1">
-          <button className="w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+        {isDemo ? (
+          <button
+            type="button"
+            onClick={() => setShowSignUp(true)}
+            className="flex-1 w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
             style={{ background: '#fff', color: T.primary, border: `1.5px solid ${T.border}` }}>
             עריכה <Edit className="h-4 w-4" />
           </button>
-        </Link>
+        ) : (
+          <Link to={createPageUrl(`EditVehicle?id=${vehicleId}`)} className="flex-1">
+            <button className="w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+              style={{ background: '#fff', color: T.primary, border: `1.5px solid ${T.border}` }}>
+              עריכה <Edit className="h-4 w-4" />
+            </button>
+          </Link>
+        )}
         <Link to={createPageUrl(`Documents?vehicle_id=${vehicleId}`)}>
           <button className="py-3 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
             style={{ background: '#fff', color: C.gray500, border: `1.5px solid ${C.gray200}` }}>
@@ -378,6 +394,11 @@ function GuestVehicleDetail({ vehicle, vehicleId }) {
           <CorkBoard vehicle={vehicle} isGuest />
         </SafeComponent>
       </div>
+      <SignUpPromptDialog
+        open={showSignUp}
+        onClose={() => setShowSignUp(false)}
+        reason="כדי לערוך את הפרטים, יש להירשם"
+      />
     </div>
   );
 }
