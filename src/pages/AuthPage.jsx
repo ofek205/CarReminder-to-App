@@ -2,8 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { supabase } from '@/lib/supabase';
-import { dal } from '@/lib/dal';
 import { supabaseRecovery } from '@/lib/supabaseRecovery';
+import {
+  stashPendingEula,
+  persistEulaAcceptance,
+  clearPendingEula,
+  readPendingEula,
+} from '@/lib/eulaAcceptance';
 import { useAuth } from '@/components/shared/GuestContext';
 import { isNative, isIOS } from '@/lib/capacitor';
 import logo from '@/assets/logo.png';
@@ -26,13 +31,8 @@ import { C } from '@/lib/designTokens';
 // `SignInWithApple.authorize()` there (gated by the isIOS check).
 import { SignInWithApple } from '@capacitor-community/apple-sign-in';
 
-// EULA acceptance constants. Bumping the version invalidates prior
-// acceptance and re-prompts the user at next signup (and, in the future,
-// at next login if we add re-acceptance flow). Kept here next to the
-// component that uses them so future changes are co-located. Match the
-// values in supabase-add-ugc-moderation.sql (eula_acceptances.document_version).
-const TOS_VERSION = '2026-05-13';
-const PRIVACY_VERSION = '2026-05-13';
+// EULA versions live in `@/lib/eulaAcceptance` so the post-auth gate and
+// the signup form cannot drift. Bumping a version re-prompts.
 
 //  Welcome email dispatch helper
 // Lives at module scope so the same call sites (session-returned signup
@@ -559,25 +559,21 @@ export default function AuthPage() {
   };
 
   const handleOAuth = async (provider) => {
-    // Apple Guideline 1.2 — when the user is on the signup screen, OAuth
-    // first-sign-in IS the account creation event, so the EULA gate
-    // applies. In login mode the user already has an account (and a
-    // prior acceptance row), so we let them through. We also persist the
-    // EULA stash here so the post-OAuth callback can write the audit row
-    // once the user is authenticated (handled in the AuthListener that
-    // fires on SIGNED_IN; see GuestContext / capacitor.js).
+    // Apple Guideline 1.2 — signup-mode OAuth is account creation, so the
+    // checkbox still gates the tap. Login-mode OAuth (including the
+    // opening screen) cannot know whether this identity is new: Google
+    // and Apple create the account on first sign-in. Returning users
+    // must not re-tick, so login-mode proceeds and EulaConsentGate
+    // blocks anyone who lands without a current acceptance row.
+    // Signup-mode still stashes versions so the gate can persist them
+    // after the session exists (web redirect, native Apple sheet, and
+    // the Capacitor deep-link callback).
     if (mode === 'signup' && !termsAccepted) {
       setError('יש לאשר את תנאי השימוש ומדיניות הפרטיות כדי להירשם');
       return;
     }
     if (mode === 'signup') {
-      try {
-        sessionStorage.setItem('cr_pending_eula', JSON.stringify({
-          tos: TOS_VERSION,
-          privacy: PRIVACY_VERSION,
-          ua: navigator.userAgent.slice(0, 200),
-        }));
-      } catch {}
+      stashPendingEula();
     }
     setOauthLoading(provider);
     setError('');
@@ -854,22 +850,19 @@ export default function AuthPage() {
           // We read the stashed versions, insert TOS + privacy in one
           // upsert, then clear the stash. Any error is logged and swallowed.
           try {
-            const stashed = JSON.parse(sessionStorage.getItem('cr_pending_eula') || 'null');
+            const stashed = readPendingEula();
             if (stashed) {
               const { data: sessionData } = await supabase.auth.getUser();
               const uid = sessionData?.user?.id;
               if (uid) {
-                const rows = [
-                  { user_id: uid, document_type: 'tos',     document_version: stashed.tos,     user_agent: stashed.ua || null },
-                  { user_id: uid, document_type: 'privacy', document_version: stashed.privacy, user_agent: stashed.ua || null },
-                ];
-                dal.run('telemetry.eulaAccept', { rows }).then(({ error: eulaErr }) => {
-                  if (eulaErr && eulaErr.code !== '23505') {
-                    console.warn('eula_acceptances insert failed:', eulaErr.message);
+                persistEulaAcceptance(uid, stashed).then(({ ok, error: eulaErr }) => {
+                  if (!ok) {
+                    console.warn('eula_acceptances insert failed:', eulaErr?.message);
                   }
                 });
+              } else {
+                clearPendingEula();
               }
-              sessionStorage.removeItem('cr_pending_eula');
             }
           } catch (eulaWriteErr) {
             console.warn('eula audit row write threw:', eulaWriteErr?.message);
@@ -1031,15 +1024,12 @@ export default function AuthPage() {
           // acceptance record. Fire-and-forget; a row failure must
           // NOT block sign-in.
           try {
+            stashPendingEula();
             const uid = data.session.user?.id || data.user?.id;
             if (uid) {
-              const rows = [
-                { user_id: uid, document_type: 'tos',     document_version: TOS_VERSION,     user_agent: navigator.userAgent.slice(0, 200) },
-                { user_id: uid, document_type: 'privacy', document_version: PRIVACY_VERSION, user_agent: navigator.userAgent.slice(0, 200) },
-              ];
-              dal.run('telemetry.eulaAccept', { rows }).then(({ error: eulaErr }) => {
-                if (eulaErr && eulaErr.code !== '23505') {
-                  console.warn('eula_acceptances insert failed:', eulaErr.message);
+              persistEulaAcceptance(uid).then(({ ok, error: eulaErr }) => {
+                if (!ok) {
+                  console.warn('eula_acceptances insert failed:', eulaErr?.message);
                 }
               });
             }
@@ -1067,13 +1057,7 @@ export default function AuthPage() {
           // branch can write the audit row once the session exists. Stored
           // as JSON to keep tos/privacy versions in one key, scoped to the
           // pending verification (cleared together with cr_pending_verify_email).
-          try {
-            sessionStorage.setItem('cr_pending_eula', JSON.stringify({
-              tos: TOS_VERSION,
-              privacy: PRIVACY_VERSION,
-              ua: navigator.userAgent.slice(0, 200),
-            }));
-          } catch {}
+          stashPendingEula();
           setPendingEmail(email);
           setVerificationCode('');
           setResendCooldown(60);
