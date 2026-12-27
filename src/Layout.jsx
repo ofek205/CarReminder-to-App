@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { createPageUrl } from "@/utils";
 import { supabase, adminSupabase } from '@/lib/supabase';
 import { Car, Ship, LayoutDashboard, Settings, Users, User, FileText, FileSignature, Menu, LogOut, Star, UserCircle, AlertTriangle, Mail, UserPlus, MapPin, MessageSquare, Sparkles, ChevronLeft, Receipt, TrendingUp, Briefcase, Truck, Wallet, Bell, ClipboardList, HeartPulse, BarChart3, Home, Bug, Smartphone, Shield, Eye, CreditCard } from 'lucide-react';
-import logo from '@/assets/logo.png';
 import ConfirmDeleteDialog from '@/components/shared/ConfirmDeleteDialog';
 import useLogoutWithGuard, { logoutWarningCopy } from '@/hooks/useLogoutWithGuard';
 import usePrefetchOfflineEssentials from '@/hooks/usePrefetchOfflineEssentials';
@@ -26,6 +25,7 @@ import { feedbackPromptAllowed } from "@/lib/storeReview";
 import PopupEngine from "@/components/shared/PopupEngine";
 import { SafeComponent } from "@/components/shared/SafeComponent";
 import { GuestProvider, useAuth } from "@/components/shared/GuestContext";
+import EulaConsentGate from "@/components/shared/EulaConsentGate";
 import { WorkspaceProvider, useWorkspace } from "@/contexts/WorkspaceContext";
 import WorkspaceSwitcher from "@/components/workspace/WorkspaceSwitcher";
 import useWorkspaceRole from "@/hooks/useWorkspaceRole";
@@ -38,6 +38,8 @@ import { DEMO_HOME_ID, pathForScreen } from "@/lib/demoScreens";
 import MarketingDemoProvider from "@/components/MarketingDemoProvider";
 import MarketingDemoGate from "@/components/MarketingDemoGate";
 import MarketingDemoBridge from "@/components/MarketingDemoBridge";
+
+const logo = '/marketing/logo.webp';
 
 // One source for where the preview goes home, shared with the entry route and
 // the marketing selector so the three can never disagree.
@@ -236,8 +238,8 @@ function GuestBanner() {
   const navigate = useNavigate();
   return (
     <div className="flex items-center gap-2 px-3 py-1" dir="rtl"
-      style={{ background: `linear-gradient(135deg, ${C.primary}, ${C.accent})`, borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-      <p className="text-[10px] font-medium text-white/70 flex-1 truncate">מצב אורח</p>
+      style={{ background: C.grad, borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+      <p className="text-[10px] font-medium text-white flex-1 truncate">מצב אורח</p>
       <Link
         to={createPageUrl('Auth')}
         className="text-[11px] font-bold text-white/80 underline underline-offset-2 hover:text-white transition-colors py-2 px-2 touch-manipulation shrink-0"
@@ -246,7 +248,7 @@ function GuestBanner() {
       </Link>
       <Button onClick={() => navigate(createPageUrl('Auth'))}
         className="text-[11px] font-bold h-8 px-3 gap-1 rounded-full touch-manipulation shrink-0"
-        style={{ background: C.yellow, color: C.primary }}>
+        style={{ background: C.yellow, color: C.primaryDark }}>
         <UserPlus className="h-3.5 w-3.5" />
         הירשם
       </Button>
@@ -303,34 +305,34 @@ function UserPopover() {
       <PopoverTrigger asChild>
         <div
           title="פתח אזור אישי"
-          className="flex items-center gap-3 cursor-pointer group rounded-xl px-1 py-1 transition-all duration-200 hover:bg-[#E8F2EA]"
+          className="flex items-center gap-3 cursor-pointer group rounded-xl px-1 py-1 transition-all duration-200 hover:bg-[var(--cr-brand-primary-soft)]"
         >
           <img src={logo} alt="CarReminder" className="w-8 h-8 rounded-lg object-cover shadow-sm transition-transform duration-200 group-hover:scale-105" />
           <div>
-            <h1 className="text-gray-900 mx-2 text-sm font-bold leading-tight group-hover:text-[#2D5233] transition-colors duration-200">ניהול כלי תחבורה</h1>
-            <p className="text-slate-500 mx-2 text-[10px]">פתח אזור אישי</p>
+            <h1 className="mx-2 text-sm font-bold leading-tight transition-colors duration-200" style={{ color: C.text }}>ניהול כלי תחבורה</h1>
+            <p className="mx-2 text-[10px]" style={{ color: C.muted }}>פתח אזור אישי</p>
           </div>
         </div>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-0 shadow-lg" dir="rtl">
         <div className="p-4 space-y-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-[#E8F2EA] flex items-center justify-center shrink-0">
-              <UserCircle className="h-5 w-5 text-[#2D5233]" />
+            <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: C.light }}>
+              <UserCircle className="h-5 w-5" style={{ color: C.primary }} />
             </div>
             <div className="min-w-0">
-              <p className="font-semibold text-gray-900 text-sm truncate">{displayName}</p>
-              <p className="text-xs text-gray-500 truncate">{displayEmail}</p>
+              <p className="font-semibold text-sm truncate" style={{ color: C.text }}>{displayName}</p>
+              <p className="text-xs truncate" style={{ color: C.muted }}>{displayEmail}</p>
             </div>
           </div>
 
           <div className="border-t border-gray-100 pt-3 flex gap-2">
             <Link to={createPageUrl('UserProfile')} onClick={() => setOpen(false)} className="flex-1">
-              <Button size="sm" className="w-full bg-[#2D5233] hover:bg-[#1E3D24] text-white text-xs h-8">
+              <Button size="sm" className="w-full text-xs h-11" style={{ background: C.primary, color: C.card }}>
                 אזור אישי
               </Button>
             </Link>
-            <Button size="sm" variant="outline" onClick={handleLogout} className="text-xs h-8 text-gray-600">
+            <Button size="sm" variant="outline" onClick={handleLogout} className="text-xs h-11" style={{ color: C.muted }}>
               התנתקות
             </Button>
           </div>
@@ -466,23 +468,23 @@ function NavContent({ currentPath, onItemClick, hasVessel, isMobile = false }) {
           <Link to={createPageUrl('Settings') + '?tab=profile'} onClick={onItemClick}
             className="flex items-center gap-3 rounded-xl -m-2 p-2 transition-colors hover:bg-gray-50 active:bg-gray-100"
             aria-label="הגדרות ופרופיל">
-            <div className="w-9 h-9 rounded-xl bg-[#E8F2EA] flex items-center justify-center shrink-0">
-              <User className="h-5 w-5 text-[#2D5233]" />
+            <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style={{ background: C.light }}>
+              <User className="h-5 w-5" style={{ color: C.primary }} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-gray-900 truncate">{navName}</p>
-              <p className="text-[10px] text-gray-400 truncate">{navEmail}</p>
+              <p className="text-sm font-bold truncate" style={{ color: C.text }}>{navName}</p>
+              <p className="text-[10px] truncate" style={{ color: C.muted }}>{navEmail}</p>
             </div>
-            <ChevronLeft className="h-4 w-4 text-gray-400 shrink-0" aria-hidden="true" />
+            <ChevronLeft className="h-4 w-4 shrink-0" style={{ color: C.muted }} aria-hidden="true" />
           </Link>
         ) : (
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center shrink-0">
-              <User className="h-5 w-5 text-gray-400" />
+              <User className="h-5 w-5" style={{ color: C.muted }} />
             </div>
             <div>
-              <h1 className="text-sm font-bold text-gray-900">מצב אורח</h1>
-              <p className="text-[10px] text-gray-400">הירשם כדי לשמור נתונים</p>
+              <h1 className="text-sm font-bold" style={{ color: C.text }}>מצב אורח</h1>
+              <p className="text-[10px]" style={{ color: C.muted }}>הירשם כדי לשמור נתונים</p>
             </div>
           </div>
         )}
@@ -539,12 +541,14 @@ function NavContent({ currentPath, onItemClick, hasVessel, isMobile = false }) {
               key={item.name}
               to={itemUrl}
               onClick={onItemClick}
-              className={`flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium transition-all duration-150 min-w-0
+              className={`flex items-center gap-3 px-3 py-2 min-h-[44px] rounded-xl text-[13px] font-medium transition-all duration-150 min-w-0
                 ${isActive
-                  ? (item.adminOnly ? 'bg-slate-200 text-slate-800' : 'bg-[#E8F2EA] text-[#2D5233]')
-                  : (item.adminOnly ? 'text-slate-500 active:bg-slate-100' : 'text-gray-600 active:bg-gray-50')}`
-              }>
-              <item.icon className={`h-[18px] w-[18px] shrink-0 ${isActive ? (item.adminOnly ? 'text-slate-700' : 'text-[#2D5233]') : (item.adminOnly ? 'text-slate-400' : 'text-gray-400')}`} />
+                  ? (item.adminOnly ? 'bg-slate-200 text-slate-800' : '')
+                  : (item.adminOnly ? 'text-slate-500 active:bg-slate-100' : 'active:bg-gray-50')}`
+              }
+              style={!item.adminOnly ? { background: isActive ? C.light : 'transparent', color: isActive ? C.primary : C.muted } : undefined}>
+              <item.icon className={`h-[18px] w-[18px] shrink-0 ${isActive && item.adminOnly ? 'text-slate-700' : (!isActive && item.adminOnly ? 'text-slate-400' : '')}`}
+                style={!item.adminOnly ? { color: isActive ? C.primary : C.muted } : undefined} />
               <span className="truncate">{item.label}</span>
               {item.name === 'AdminAlerts' && unackAlertCount > 0 && (
                 <span
@@ -565,14 +569,16 @@ function NavContent({ currentPath, onItemClick, hasVessel, isMobile = false }) {
         {isAuthenticated ? (
           <button
             onClick={handleLogout}
-            className="px-3 py-2 text-[13px] font-medium rounded-xl flex items-center gap-3 text-gray-500 hover:bg-gray-50 w-full transition-all">
-            <LogOut className="h-4 w-4 text-gray-400" />
+            className="px-3 py-2 min-h-[44px] text-[13px] font-medium rounded-xl flex items-center gap-3 hover:bg-gray-50 w-full transition-all"
+            style={{ color: C.muted }}>
+            <LogOut className="h-4 w-4" style={{ color: C.muted }} />
             התנתקות
           </button>
         ) : (
           <button
             onClick={() => navigate(createPageUrl('Auth'))}
-            className="bg-[#2D5233] text-white px-3 py-2 text-[13px] font-medium rounded-xl flex items-center gap-3 hover:bg-[#1E3D24] w-full transition-all">
+            className="px-3 py-2 min-h-[44px] text-[13px] font-medium rounded-xl flex items-center gap-3 w-full transition-all"
+            style={{ background: C.primary, color: C.card }}>
             <UserPlus className="h-4 w-4" />
             הירשם / התחבר
           </button>
@@ -1002,7 +1008,11 @@ function LayoutInner({ children }) {
 
   // Auth page + public legal pages render standalone - no chrome, no auth required
   const STANDALONE_PAGES = ['/Auth', '/', '/PrivacyPolicy', '/TermsOfService', '/DeleteAccount', '/vehicle-check', '/dev/components'];
-  if (STANDALONE_PAGES.includes(location.pathname) && !isAuthenticated && !isGuest) {
+  // Guests on /vehicle-check used to lose this branch the moment auth
+  // resolved, which painted the full app chrome and fetched the 680KB
+  // logo. Public standalone pages stay chrome-free for every signed-out
+  // visitor, guest or anonymous.
+  if (STANDALONE_PAGES.includes(location.pathname) && !isAuthenticated) {
     return <>{children}</>;
   }
   // The marketing site renders without the app shell, but it must still say
@@ -1144,9 +1154,9 @@ function LayoutInner({ children }) {
           removes the only way to open the panel, so the panel goes with it. */}
       {!demoMode && <AccessibilityPanel open={a11yOpen} onOpenChange={setA11yOpen} />}
       {!demoMode && <DraggableA11yButton onClick={() => { window.dispatchEvent(new CustomEvent('cr:close-popups')); setA11yOpen(true); }} />}
-      <div className="min-h-screen bg-white flex">
+      <div className="min-h-screen flex" style={{ background: C.bg }}>
       {/* Desktop sidebar */}
-      <aside className="hidden lg:flex w-64 bg-white border-l border-gray-100 flex-col fixed right-0 top-0 bottom-0 z-30">
+      <aside className="hidden lg:flex w-64 border-l flex-col fixed right-0 top-0 bottom-0 z-30" style={{ background: C.card, borderColor: C.gray100 }}>
         <NavContent currentPath={location.pathname} hasVessel={hasVessel} />
       </aside>
 
@@ -1200,7 +1210,7 @@ function LayoutInner({ children }) {
             nor leave. It also competed with the conversion dialog, which the
             previous round settled as the preview's single conversion moment. */}
         {isGuest && !demoMode && <GuestBanner />}
-        <div className="bg-white border-b border-gray-100 px-3 py-2 flex items-center gap-2.5" dir="rtl">
+        <div className="border-b px-3 py-2 flex items-center gap-2.5" style={{ background: C.card, borderColor: C.gray100 }} dir="rtl">
           {(() => {
             // Ref prevents race condition: overlay close + button toggle fighting
             const btnClicked = menuBtnRef;
@@ -1220,7 +1230,7 @@ function LayoutInner({ children }) {
                   aria-label={open ? 'סגור תפריט' : 'פתח תפריט'}
                   aria-expanded={open}
                   aria-haspopup="menu">
-                  <Menu className="h-5 w-5 text-gray-600" aria-hidden="true" />
+                  <Menu className="h-5 w-5" style={{ color: C.muted }} aria-hidden="true" />
                 </button>
                 <Sheet open={open} onOpenChange={(v) => {
                   if (btnClicked.current) return; // ignore overlay close when hamburger was clicked
@@ -1357,7 +1367,13 @@ export default function Layout({ children }) {
             </MarketingDemoProvider>
           ) : (
             <WorkspaceProvider>
-              <LayoutInner>{children}</LayoutInner>
+              {/* Post-auth EULA gate: OAuth can mint a session without the
+                  signup checkbox (login-screen Apple/Google, web redirect,
+                  native deep link). Block the app until current versions
+                  are on record. */}
+              <EulaConsentGate>
+                <LayoutInner>{children}</LayoutInner>
+              </EulaConsentGate>
             </WorkspaceProvider>
           )}
         </GuestProvider>

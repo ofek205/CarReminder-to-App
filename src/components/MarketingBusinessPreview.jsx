@@ -51,7 +51,7 @@ const views = [
 
 function RealBusinessScreen({ src, alt }) {
   return <div className="cm-biz-real-screen">
-    <img src={src} alt={alt} />
+    <img src={src} alt={alt} loading="lazy" decoding="async" />
     <span className="cm-biz-real-badge"><ShieldCheck size={10} /> צילום אנונימי מתוך המערכת</span>
   </div>;
 }

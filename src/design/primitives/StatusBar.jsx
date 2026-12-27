@@ -55,7 +55,7 @@ export default function StatusBar({ items, activeKey, onChange, className = '' }
             aria-pressed={isActive}
             aria-label={`${item.count} ${item.label}`}
             className={[
-              'rounded-cr-lg py-3 px-2',
+              'rounded-ui-card py-3 px-2 shadow-ui-card',
               'flex flex-col items-center justify-center gap-1',
               'transition-all',
               'active:scale-[0.97] disabled:active:scale-100',
@@ -69,7 +69,7 @@ export default function StatusBar({ items, activeKey, onChange, className = '' }
               <span className="text-cr-2xl font-cr-bold leading-none">{item.count}</span>
               {Icon && <Icon className="w-5 h-5" aria-hidden="true" />}
             </div>
-            <span className="text-cr-xs font-cr-semibold">{item.label}</span>
+            <span className="text-ui-label">{item.label}</span>
           </button>
         );
       })}

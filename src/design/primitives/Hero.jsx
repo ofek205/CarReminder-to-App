@@ -56,7 +56,7 @@ export default function Hero({
   return (
     <section
       dir="rtl"
-      className={`rounded-cr-xl ${padding} relative overflow-hidden ${className}`}
+      className={`rounded-ui-surface shadow-ui-card ${padding} relative overflow-hidden ${className}`}
       style={style}
     >
       {/* Subtle inner highlight on top edge — adds depth without

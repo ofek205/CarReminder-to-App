@@ -17,10 +17,22 @@
  * dist/precache-manifest.json, which the worker fills into its asset cache in
  * the background after activating.
  *
- * EXCLUSIONS: the two export-only giants (exceljs ~918 KB, pdfExport ~583 KB,
- * 1.5 MB together). Spreadsheet and PDF export are deliberate desk actions, not
- * offline field work, and they stay runtime-cached if anyone does use them. The
- * remainder is ~4 MB, which is a reasonable resident cost for a PWA.
+ * EXCLUSIONS: export libraries and other heavy chunks that core screens
+ * (login, dashboard, vehicle list/details, reminders) never load.
+ *
+ *   exceljs        ~940 KB  spreadsheet export / bulk import
+ *   pdfExport      ~597 KB  jsPDF + html2canvas
+ *   index.es       ~160 KB  loaded only by pdfExport
+ *   vendor-charts  ~444 KB  recharts, admin / reports / email
+ *   vendor-maps    ~156 KB  leaflet
+ *   MapCore        ~28 KB   map UI + leaflet CSS
+ *   Marketing      ~172 KB  public marketing site, not the app shell
+ *
+ * Those files stay runtime-cached by sw.js (`cacheFirst` on hashed
+ * /assets/) after the first online use, so export and maps still work
+ * offline once they have been opened. Core route chunks stay in this
+ * list so a first install can open Vehicles / VehicleDetail / reminders
+ * with no network.
  */
 const fs = require('fs');
 const path = require('path');
@@ -30,7 +42,15 @@ const ASSETS_DIR = path.join(ROOT, 'dist', 'assets');
 const OUT = path.join(ROOT, 'dist', 'precache-manifest.json');
 
 // Matched against the file name. Keep this list short and justified.
-const EXCLUDE = [/^exceljs/i, /^pdfExport/i];
+const EXCLUDE = [
+  /^exceljs/i,
+  /^pdfExport/i,
+  /^index\.es-/i,
+  /^vendor-charts/i,
+  /^vendor-maps/i,
+  /^MapCore/i,
+  /^Marketing/i,
+];
 
 if (!fs.existsSync(ASSETS_DIR)) {
   console.error('[precache] dist/assets missing — run after vite build. Skipping.');

@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
 
 const slides = ['land-cruiser', 'ktm', 'r1', 'harley', 'pickup', 'jet-ski', 'loader', 'roller'];
+const LCP_SRC = '/marketing/hero-land-cruiser.webp';
+const LCP_SRCSET = '/marketing/hero-land-cruiser-390.webp 390w, /marketing/hero-land-cruiser-800.webp 800w, /marketing/hero-land-cruiser.webp 1672w';
 
 export default function MarketingHeroBackground() {
   const [active, setActive] = useState(0);
@@ -79,7 +81,7 @@ export default function MarketingHeroBackground() {
         // The first slide is the likely LCP image, so it stays eager. Later
         // slides stay out of the first HTML until that image has loaded.
         // eslint-disable-next-line react/no-unknown-property
-        <img key={slide} src={`/marketing/hero-${slide}.webp`} alt="" width="1672" height="941" decoding={index === 0 ? 'auto' : 'async'} loading={index === 0 ? 'eager' : 'lazy'} fetchpriority={index === 0 ? 'high' : 'low'} className={index === active ? 'is-active' : ''} onLoad={() => loaded.current.add(index)} />
+        <img key={slide} src={index === 0 ? LCP_SRC : `/marketing/hero-${slide}.webp`} srcSet={index === 0 ? LCP_SRCSET : undefined} sizes={index === 0 ? '100vw' : undefined} alt="" width="1672" height="941" decoding={index === 0 ? 'auto' : 'async'} loading={index === 0 ? 'eager' : 'lazy'} fetchpriority={index === 0 ? 'high' : 'low'} className={index === active ? 'is-active' : ''} onLoad={() => loaded.current.add(index)} />
       ))}
     </div>
     {!reduced && <button type="button" className="cm-hero-motion" onClick={() => setPaused(value => !value)} aria-label={paused ? 'הפעלת החלפת תמונות הרקע' : 'עצירת החלפת תמונות הרקע'}>{paused ? <Play size={15} /> : <Pause size={15} />}</button>}
