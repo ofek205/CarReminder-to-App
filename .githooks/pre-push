@@ -84,6 +84,12 @@ if [ "$HAVE_NPM" = 1 ]; then
   if [ -x node_modules/.bin/vite ]; then
     npm run -s build || fail "Production build failed."
     ok "build passed"
+    # postbuild already runs check-bundle-secrets, but repeat it here so a
+    # skipped postbuild (or a stale dist/) cannot ship a leaked provider key.
+    if [ -f scripts/check-bundle-secrets.mjs ] && [ -d dist ]; then
+      npm run -s check:bundle-secrets || fail "Bundle secrets gate failed. dist/ contains a provider API key or a VITE_*_API_KEY name."
+      ok "bundle secrets gate passed"
+    fi
   fi
   # 4b. Marketing gate. It reads dist/, so it can only run after the build,
   # and it was wired to NOTHING until now: no npm script, no hook, no CI. It

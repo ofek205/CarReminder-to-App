@@ -48,7 +48,7 @@ function QuickMileageBtn({ vehicle, T, isKm, onOpenUpdate }) {
     <button
       onClick={e => { e.preventDefault(); e.stopPropagation(); onOpenUpdate(); }}
       className="flex flex-col items-center gap-1 px-2 py-2 rounded-xl transition-all active:scale-[0.95] shrink-0 self-center"
-      style={{ background: T.light, border: `1px solid ${T.border}`, minWidth: '56px' }}>
+      style={{ background: T.light, border: `1px solid ${T.border}`, minWidth: '56px', minHeight: '44px' }}>
       <RefreshCw className="w-3.5 h-3.5" style={{ color: T.primary }} />
       <span className="text-[9px] font-bold leading-tight" style={{ color: T.primary }}>עדכן {unit}</span>
       {displayDate && (
@@ -141,13 +141,13 @@ function QuickMileageInput({ vehicle, T, isKm, onClose }) {
         />
         <span className="text-xs font-bold shrink-0" style={{ color: T.muted }}>{unit}</span>
         <button onClick={handleSave} disabled={saving || !value}
-          className="h-9 px-3 rounded-xl font-bold text-xs flex items-center gap-1 transition-all disabled:opacity-40"
-          style={{ background: T.primary, color: '#fff' }}>
+          className="h-11 min-w-[44px] px-3 rounded-xl font-bold text-xs flex items-center gap-1 transition-all disabled:opacity-40"
+          style={{ background: T.primary, color: C.card }}>
           <Check className="w-3.5 h-3.5" />
           שמור
         </button>
         <button onClick={e => { e.preventDefault(); e.stopPropagation(); onClose(); }}
-          className="h-9 w-9 rounded-xl flex items-center justify-center transition-all"
+          className="h-11 w-11 rounded-xl flex items-center justify-center transition-all"
           style={{ background: C.gray100, color: C.gray500 }}>
           <X className="w-3.5 h-3.5" />
         </button>
@@ -266,7 +266,7 @@ function VehicleCardEnhanced({ vehicle }) {
                   )}
                   {vehicle._isDemo && (
                     <span className="text-xs font-bold px-2 py-0.5 rounded-full shrink-0"
-                      style={{ background: C.yellow, color: C.warnDark }}>
+                      style={{ background: C.yellow, color: C.primaryDark }}>
                       לדוגמה
                     </span>
                   )}
@@ -284,7 +284,7 @@ function VehicleCardEnhanced({ vehicle }) {
                     <button
                       type="button"
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); setAccessModalOpen(true); }}
-                      className="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 shrink-0 transition-all active:scale-95"
+                      className="text-[10px] font-bold px-2 min-h-[44px] rounded-full inline-flex items-center gap-1 shrink-0 transition-all active:scale-95"
                       style={{ background: C.warnBg, color: C.warnDark, border: `1px solid ${C.warnBorder}` }}
                       aria-label="פרטי השיתוף">
                       <Users className="w-3 h-3" />
@@ -294,8 +294,8 @@ function VehicleCardEnhanced({ vehicle }) {
                     <button
                       type="button"
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); setAccessModalOpen(true); }}
-                      className="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 shrink-0 transition-all active:scale-95"
-                      style={{ background: '#E0F2FE', color: '#075985', border: '1px solid #BAE6FD' }}
+                      className="text-[10px] font-bold px-2 min-h-[44px] rounded-full inline-flex items-center gap-1 shrink-0 transition-all active:scale-95"
+                      style={{ background: C.infoBg, color: C.infoDark, border: `1px solid ${C.info}` }}
                       aria-label="ראה עם מי משותף">
                       <Users className="w-3 h-3" />
                       שותף עם {vehicle.share_count}
@@ -310,7 +310,7 @@ function VehicleCardEnhanced({ vehicle }) {
                 <DropdownMenuTrigger asChild>
                   <button
                     onClick={e => { e.preventDefault(); e.stopPropagation(); }}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 hover:bg-gray-100 transition-all -mt-0.5">
+                    className="w-11 h-11 rounded-lg flex items-center justify-center shrink-0 hover:bg-gray-100 transition-all -mt-0.5">
                     <MoreVertical className="w-4 h-4" style={{ color: C.muted }} />
                   </button>
                 </DropdownMenuTrigger>
@@ -364,8 +364,8 @@ function VehicleCardEnhanced({ vehicle }) {
                 onClick={e => { e.preventDefault(); e.stopPropagation(); navigate(`${createPageUrl('EditVehicle')}?id=${vehicle.id}`); }}
                 title={`חסר: ${missingFields.join(', ')}. לחץ להשלמה`}
                 aria-label={`השלם פרטים חסרים: ${missingFields.join(', ')}`}
-                className="inline-flex items-center gap-1 mt-2 px-2 py-0.5 rounded-full transition-all active:scale-[0.98]"
-                style={{ background: C.orangeBg, border: '1px solid #FFEDD5' }}>
+                className="inline-flex items-center gap-1 mt-2 px-2 min-h-[44px] rounded-full transition-all active:scale-[0.98]"
+                style={{ background: C.orangeBg, border: `1px solid ${C.warnBorder}` }}>
                 <AlertCircle className="w-3 h-3 shrink-0" style={{ color: C.orange }} aria-hidden="true" />
                 <span className="text-[10px] font-bold" style={{ color: C.orange }}>
                   {missingFields.length <= 2

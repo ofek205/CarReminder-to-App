@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { isIOS } from "@/lib/capacitor";
+import { normalizeIsoDate } from "@/lib/isoDate";
 
 /**
  * DateInput — date picker with platform-conditional rendering.
@@ -46,44 +47,60 @@ import { isIOS } from "@/lib/capacitor";
  *     ISO YYYY-MM-DD or empty string.
  *   • min / max props accepted as YYYY-MM-DD strings.
  *   • native prop (optional) — force the HTML5 native picker.
+ *   • allowTyping (optional) — use the typable in-app field even on
+ *     iOS. Needed inside modal dialogs: iOS native date inputs are
+ *     the only way to enter a date there, and a transformed /
+ *     overflow-clipped dialog can swallow the tap so the wheel never
+ *     opens. Typing is the fallback that keeps renewal unstuck.
  *   • fromYear / toYear (optional) — year dropdown bounds.
  *   • forwardRef preserved.
  */
-const DateInput = React.forwardRef(({ className, value, onChange, min, max, disabled, placeholder, native, fromYear, toYear, ...props }, ref) => {
-  if (isIOS || native) {
+const DateInput = React.forwardRef(({ className, value, onChange, min, max, disabled, placeholder, native, allowTyping, fromYear, toYear, onClick, ...props }, ref) => {
+  const isoValue = normalizeIsoDate(value);
+  const isoMin = normalizeIsoDate(min) || undefined;
+  const isoMax = normalizeIsoDate(max) || undefined;
+
+  if ((isIOS && !allowTyping) || native) {
     // iOS / forced-native path — keep native input.
     return (
       <input
         ref={ref}
         type="date"
-        // Coerce to string — a non-string value (Date/number) would make
-        // the native date input behave unpredictably. Defensive, same
-        // spirit as safeParseISO on the Popover path.
-        value={typeof value === "string" ? value : ""}
+        // Native date inputs only accept YYYY-MM-DD. A timestamp from
+        // the DB/view renders blank and ignores edits.
+        value={isoValue}
         onChange={onChange}
-        min={typeof min === "string" ? min : undefined}
-        max={typeof max === "string" ? max : undefined}
+        min={isoMin}
+        max={isoMax}
         disabled={disabled}
         placeholder={placeholder}
         dir="ltr"
         className={cn(
-          "flex h-12 w-full min-w-0 max-w-full rounded-2xl border border-[#E5E0D8] bg-white px-4 py-2 text-sm font-medium text-[#1C2E20] shadow-sm transition-all placeholder:text-[#C0B8AD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B7A53]/20 focus-visible:border-[#4B7A53] disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-12 min-h-[44px] w-full min-w-0 max-w-full rounded-ui-control border border-[#E5E0D8] bg-white px-4 py-2 text-ui-body font-normal text-[#1C2E20] shadow-ui-card transition-all placeholder:text-[#C0B8AD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B7A53]/20 focus-visible:border-[#4B7A53] disabled:cursor-not-allowed disabled:opacity-50",
           className
         )}
+        onClick={(e) => {
+          onClick?.(e);
+          // iOS / WebKit sometimes ignore the implicit picker open
+          // inside a transformed dialog. showPicker() is a user-gesture
+          // API and throws if the browser does not support it.
+          try { e.currentTarget.showPicker?.(); } catch { /* unsupported */ }
+        }}
         {...props}
       />
     );
   }
 
   // Android + Web path — typable field + Popover calendar.
+  // Also used on iOS when allowTyping is set (modal renewal dialog).
   return (
     <DateInputPopover
       ref={ref}
       className={className}
-      value={value}
+      value={isoValue}
       onChange={onChange}
-      min={min}
-      max={max}
+      min={isoMin}
+      max={isoMax}
       disabled={disabled}
       placeholder={placeholder}
       fromYear={fromYear}
@@ -200,7 +217,7 @@ const DateInputPopover = React.forwardRef(({ className, value, onChange, min, ma
     <div
       dir="rtl"
       className={cn(
-        "flex h-12 w-full min-w-0 max-w-full items-center gap-1 rounded-2xl border border-[#E5E0D8] bg-white pr-4 pl-1 shadow-sm transition-all focus-within:ring-2 focus-within:ring-[#4B7A53]/20 focus-within:border-[#4B7A53]",
+        "flex h-12 min-h-[44px] w-full min-w-0 max-w-full items-center gap-1 rounded-ui-control border border-[#E5E0D8] bg-white pr-4 pl-1 shadow-ui-card transition-all focus-within:ring-2 focus-within:ring-[#4B7A53]/20 focus-within:border-[#4B7A53]",
         disabled && "cursor-not-allowed opacity-50",
         className
       )}
@@ -217,7 +234,7 @@ const DateInputPopover = React.forwardRef(({ className, value, onChange, min, ma
         placeholder={placeholder}
         // text-right keeps the LTR date visually anchored to the field's
         // start edge in this RTL row.
-        className="min-w-0 flex-1 bg-transparent py-2 text-right text-sm font-medium tabular-nums text-[#1C2E20] placeholder:text-[#C0B8AD] focus:outline-none disabled:cursor-not-allowed"
+        className="min-w-0 flex-1 bg-transparent py-2 text-right text-ui-body font-normal tabular-nums text-[#1C2E20] placeholder:text-[#C0B8AD] focus:outline-none disabled:cursor-not-allowed"
         {...props}
       />
       <Popover open={open} onOpenChange={setOpen}>
@@ -226,14 +243,14 @@ const DateInputPopover = React.forwardRef(({ className, value, onChange, min, ma
             type="button"
             disabled={disabled}
             aria-label="פתח לוח שנה"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#4B7A53] transition-colors hover:bg-[#4B7A53]/10 disabled:cursor-not-allowed"
+            className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-ui-control text-[#4B7A53] transition-colors hover:bg-[#4B7A53]/10 disabled:cursor-not-allowed"
           >
             <CalendarIcon className="h-4 w-4" />
           </button>
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className="w-auto p-0 z-[1000]"
+          className="w-auto p-0 z-[1000] pointer-events-auto"
           // Don't let body scroll-lock fight with the trigger inside dialogs.
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
@@ -246,7 +263,6 @@ const DateInputPopover = React.forwardRef(({ className, value, onChange, min, ma
             selected={selectedDate}
             onSelect={handleSelect}
             disabled={isDisabledDay}
-            initialFocus
             locale={he}
           />
         </PopoverContent>

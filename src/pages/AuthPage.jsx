@@ -2,14 +2,20 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { supabase } from '@/lib/supabase';
-import { dal } from '@/lib/dal';
 import { supabaseRecovery } from '@/lib/supabaseRecovery';
+import {
+  stashPendingEula,
+  persistEulaAcceptance,
+  clearPendingEula,
+  readPendingEula,
+} from '@/lib/eulaAcceptance';
 import { useAuth } from '@/components/shared/GuestContext';
 import { isNative, isIOS } from '@/lib/capacitor';
 import logo from '@/assets/logo.png';
 import { Mail, Lock, User, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { isValidEmail } from '@/lib/validators';
+import { localizeAuthError } from '@/lib/localizeAuthError';
 import { C } from '@/lib/designTokens';
 // Sign in with Apple — STATIC import (not dynamic) so the bundler
 // pre-resolves the package at build time. The previous dynamic
@@ -26,13 +32,8 @@ import { C } from '@/lib/designTokens';
 // `SignInWithApple.authorize()` there (gated by the isIOS check).
 import { SignInWithApple } from '@capacitor-community/apple-sign-in';
 
-// EULA acceptance constants. Bumping the version invalidates prior
-// acceptance and re-prompts the user at next signup (and, in the future,
-// at next login if we add re-acceptance flow). Kept here next to the
-// component that uses them so future changes are co-located. Match the
-// values in supabase-add-ugc-moderation.sql (eula_acceptances.document_version).
-const TOS_VERSION = '2026-05-13';
-const PRIVACY_VERSION = '2026-05-13';
+// EULA versions live in `@/lib/eulaAcceptance` so the post-auth gate and
+// the signup form cannot drift. Bumping a version re-prompts.
 
 //  Welcome email dispatch helper
 // Lives at module scope so the same call sites (session-returned signup
@@ -157,36 +158,6 @@ function AuthInput({ icon: Icon, label, type: initialType, value, onChange, plac
 function getEmailRedirectBase() {
   if (isNative) return 'https://car-reminder.app';
   return import.meta.env.VITE_PUBLIC_APP_URL || window.location.origin;
-}
-
-// Map common Supabase auth errors to user-friendly Hebrew. Anything
-// unrecognized falls through to a generic Hebrew message rather than
-// surfacing raw English text.
-//
-// SECURITY: login-side errors are intentionally collapsed to a single
-// message — both "user not found" and "invalid login credentials" map
-// to the same Hebrew string. Distinct messages would let an attacker
-// enumerate which emails belong to real users. See audit finding H-2
-// (2026-05-12). The signup "already registered" message is left as-is
-// because the UX guidance ("try to sign in") materially helps real
-// users, and signup enumeration is mitigated by Supabase's per-IP
-// rate limit + the verification email gate.
-function localizeAuthError(msg) {
-  const m = (msg || '').toLowerCase();
-  if (m.includes('rate limit') || m.includes('too many') || m.includes('for security purposes'))
-    return 'נשלחו יותר מדי אימיילים. נסה/י שוב בעוד מספר דקות.';
-  if (m.includes('redirect') && (m.includes('not allowed') || m.includes('invalid')))
-    return 'שגיאת תצורה זמנית. אם הבעיה ממשיכה, פנה/י לתמיכה.';
-  if (
-    m.includes('user not found') ||
-    m.includes('not registered') ||
-    m.includes('no user') ||
-    m.includes('invalid login credentials')
-  ) return 'אימייל או סיסמה שגויים. אם הבעיה חוזרת — אפס/י סיסמה.';
-  if (m.includes('already registered')) return 'האימייל הזה כבר רשום. נסה להתחבר.';
-  if (m.includes('network') || m.includes('fetch'))
-    return 'בעיית רשת. בדוק/י את החיבור ונסה/י שוב.';
-  return 'שליחת האימייל נכשלה. נסה/י שוב או פנה/י לתמיכה.';
 }
 
 //  Main component
@@ -559,25 +530,21 @@ export default function AuthPage() {
   };
 
   const handleOAuth = async (provider) => {
-    // Apple Guideline 1.2 — when the user is on the signup screen, OAuth
-    // first-sign-in IS the account creation event, so the EULA gate
-    // applies. In login mode the user already has an account (and a
-    // prior acceptance row), so we let them through. We also persist the
-    // EULA stash here so the post-OAuth callback can write the audit row
-    // once the user is authenticated (handled in the AuthListener that
-    // fires on SIGNED_IN; see GuestContext / capacitor.js).
+    // Apple Guideline 1.2 — signup-mode OAuth is account creation, so the
+    // checkbox still gates the tap. Login-mode OAuth (including the
+    // opening screen) cannot know whether this identity is new: Google
+    // and Apple create the account on first sign-in. Returning users
+    // must not re-tick, so login-mode proceeds and EulaConsentGate
+    // blocks anyone who lands without a current acceptance row.
+    // Signup-mode still stashes versions so the gate can persist them
+    // after the session exists (web redirect, native Apple sheet, and
+    // the Capacitor deep-link callback).
     if (mode === 'signup' && !termsAccepted) {
       setError('יש לאשר את תנאי השימוש ומדיניות הפרטיות כדי להירשם');
       return;
     }
     if (mode === 'signup') {
-      try {
-        sessionStorage.setItem('cr_pending_eula', JSON.stringify({
-          tos: TOS_VERSION,
-          privacy: PRIVACY_VERSION,
-          ua: navigator.userAgent.slice(0, 200),
-        }));
-      } catch {}
+      stashPendingEula();
     }
     setOauthLoading(provider);
     setError('');
@@ -626,7 +593,7 @@ export default function AuthPage() {
         });
         if (error) {
           console.warn('signInWithIdToken (apple) error:', error.message);
-          setError(localizeAuthError(error.message));
+          setError(localizeAuthError(error.message, 'oauth'));
           setOauthLoading('');
           return;
         }
@@ -671,7 +638,7 @@ export default function AuthPage() {
             skipBrowserRedirect: true,
           },
         });
-        if (error) { setError(error.message); setOauthLoading(''); return; }
+        if (error) { setError(localizeAuthError(error.message, 'oauth')); setOauthLoading(''); return; }
 
         // Custom Tabs (windowName: '_blank') keeps the OAuth flow inside
         // the app shell rather than launching a separate Chrome tab —
@@ -686,7 +653,7 @@ export default function AuthPage() {
         // after a generous timeout so the user can retry.
         setTimeout(() => setOauthLoading(''), 60_000);
       } catch (e) {
-        setError(e.message || 'שגיאה בהתחברות');
+        setError(e.message ? localizeAuthError(e.message, 'oauth') : 'שגיאה בהתחברות');
         setOauthLoading('');
       }
     } else {
@@ -695,7 +662,7 @@ export default function AuthPage() {
         provider,
         options: { redirectTo: window.location.origin + createPageUrl('Dashboard') },
       });
-      if (error) setError(error.message);
+      if (error) setError(localizeAuthError(error.message, 'oauth'));
       setOauthLoading('');
     }
   };
@@ -717,7 +684,7 @@ export default function AuthPage() {
       });
       if (error) {
         console.warn('resend signup OTP error:', error.message);
-        setError(localizeAuthError(error.message));
+        setError(localizeAuthError(error.message, 'email'));
       } else {
         setSuccess('קוד חדש נשלח לאימייל שלך');
         setResendCooldown(60);
@@ -749,8 +716,9 @@ export default function AuthPage() {
   // Native: hard-pin to prod URL because the WKWebView origin is
   // `https://localhost`, which is not on Supabase's auth redirect
   // allowlist. Web: prefer the env-injected canonical URL (Vercel sets
-  // getEmailRedirectBase + localizeAuthError were hoisted to module scope
-  // above the component (they have no dependency on hooks or props).
+  // getEmailRedirectBase was hoisted to module scope above the component
+  // (it has no dependency on hooks or props). localizeAuthError lives in
+  // @/lib/localizeAuthError so login, signup, reset, and OAuth share it.
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -844,7 +812,7 @@ export default function AuthPage() {
           if (m.includes('expired') || m.includes('invalid') || m.includes('token'))
             setError('הקוד שגוי או שפג תוקפו. נסה/י שוב או שלח/י קוד חדש.');
           else
-            setError(localizeAuthError(error.message));
+            setError(localizeAuthError(error.message, 'login'));
         } else {
           try { sessionStorage.removeItem('cr_pending_verify_email'); } catch {}
           // EULA audit-row insert: the user is now authenticated, so RLS
@@ -854,22 +822,19 @@ export default function AuthPage() {
           // We read the stashed versions, insert TOS + privacy in one
           // upsert, then clear the stash. Any error is logged and swallowed.
           try {
-            const stashed = JSON.parse(sessionStorage.getItem('cr_pending_eula') || 'null');
+            const stashed = readPendingEula();
             if (stashed) {
               const { data: sessionData } = await supabase.auth.getUser();
               const uid = sessionData?.user?.id;
               if (uid) {
-                const rows = [
-                  { user_id: uid, document_type: 'tos',     document_version: stashed.tos,     user_agent: stashed.ua || null },
-                  { user_id: uid, document_type: 'privacy', document_version: stashed.privacy, user_agent: stashed.ua || null },
-                ];
-                dal.run('telemetry.eulaAccept', { rows }).then(({ error: eulaErr }) => {
-                  if (eulaErr && eulaErr.code !== '23505') {
-                    console.warn('eula_acceptances insert failed:', eulaErr.message);
+                persistEulaAcceptance(uid, stashed).then(({ ok, error: eulaErr }) => {
+                  if (!ok) {
+                    console.warn('eula_acceptances insert failed:', eulaErr?.message);
                   }
                 });
+              } else {
+                clearPendingEula();
               }
-              sessionStorage.removeItem('cr_pending_eula');
             }
           } catch (eulaWriteErr) {
             console.warn('eula audit row write threw:', eulaWriteErr?.message);
@@ -899,7 +864,7 @@ export default function AuthPage() {
           // Log the raw message so we can diagnose new failure modes
           // from Sentry/console without exposing the user to English.
           console.warn('resetPasswordForEmail error:', error.message);
-          setError(localizeAuthError(error.message));
+          setError(localizeAuthError(error.message, 'email'));
         } else {
           // Drop a session-scoped marker so the return trip can recognise
           // this tab/device as the one that asked for the reset. PKCE
@@ -1001,7 +966,7 @@ export default function AuthPage() {
           }
         }
         const { error } = await supabase.auth.signInWithPassword({ email: effectiveEmail, password: effectivePassword });
-        if (error) setError(error.message.includes('Invalid login credentials') ? 'אימייל או סיסמה שגויים' : error.message);
+        if (error) setError(localizeAuthError(error.message, 'login'));
         else import('@/lib/analytics').then(({ trackEvent, EVENTS }) => trackEvent(EVENTS.AUTH_LOGIN));
       } else {
         if (password.length < 6) { setError('הסיסמה חייבת להכיל לפחות 6 תווים'); setLoading(false); return; }
@@ -1018,7 +983,7 @@ export default function AuthPage() {
         });
         if (error) {
           console.warn('signUp error:', error.message);
-          setError(localizeAuthError(error.message));
+          setError(localizeAuthError(error.message, 'email'));
         } else if (data?.session) {
           // Supabase Auth → "Confirm email" is OFF. The signUp call
           // already created a session, so the user is fully logged in.
@@ -1031,15 +996,12 @@ export default function AuthPage() {
           // acceptance record. Fire-and-forget; a row failure must
           // NOT block sign-in.
           try {
+            stashPendingEula();
             const uid = data.session.user?.id || data.user?.id;
             if (uid) {
-              const rows = [
-                { user_id: uid, document_type: 'tos',     document_version: TOS_VERSION,     user_agent: navigator.userAgent.slice(0, 200) },
-                { user_id: uid, document_type: 'privacy', document_version: PRIVACY_VERSION, user_agent: navigator.userAgent.slice(0, 200) },
-              ];
-              dal.run('telemetry.eulaAccept', { rows }).then(({ error: eulaErr }) => {
-                if (eulaErr && eulaErr.code !== '23505') {
-                  console.warn('eula_acceptances insert failed:', eulaErr.message);
+              persistEulaAcceptance(uid).then(({ ok, error: eulaErr }) => {
+                if (!ok) {
+                  console.warn('eula_acceptances insert failed:', eulaErr?.message);
                 }
               });
             }
@@ -1067,13 +1029,7 @@ export default function AuthPage() {
           // branch can write the audit row once the session exists. Stored
           // as JSON to keep tos/privacy versions in one key, scoped to the
           // pending verification (cleared together with cr_pending_verify_email).
-          try {
-            sessionStorage.setItem('cr_pending_eula', JSON.stringify({
-              tos: TOS_VERSION,
-              privacy: PRIVACY_VERSION,
-              ua: navigator.userAgent.slice(0, 200),
-            }));
-          } catch {}
+          stashPendingEula();
           setPendingEmail(email);
           setVerificationCode('');
           setResendCooldown(60);

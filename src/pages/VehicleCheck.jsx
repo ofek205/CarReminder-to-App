@@ -9,6 +9,7 @@ import {
 import { toast } from 'sonner';
 import { toastError } from '@/lib/userErrorReport';
 import { createPageUrl } from '@/utils';
+import { guestLimitHomeHref } from '@/lib/guestLimitHome';
 import { useAuth } from '@/components/shared/GuestContext';
 import useAccountRole from '@/hooks/useAccountRole';
 import { countPlateLookup } from '@/lib/usageCounters';
@@ -81,7 +82,7 @@ const QUICK_CHECK_PREFILL_KEY = 'vehicle_quick_check_prefill_plate';
 export default function VehicleCheck({ marketingPlate }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { isAuthenticated, isGuest, isLoading: authLoading } = useAuth();
   const { accountId, isLoading: accountLoading } = useAccountRole();
   const [plate, setPlate] = useState('');
   const [result, setResult] = useState(null);
@@ -121,6 +122,7 @@ export default function VehicleCheck({ marketingPlate }) {
   useEffect(() => {
     if (marketingPlate) {
       const requestedPlate = normalizeQuickCheckPlate(marketingPlate).slice(0, 8);
+      try { sessionStorage.removeItem(QUICK_CHECK_PREFILL_KEY); } catch {}
       setPlate(requestedPlate);
       const previousResult = readLastQuickCheckResult();
       if (previousResult?.plate === requestedPlate) {
@@ -483,7 +485,7 @@ export default function VehicleCheck({ marketingPlate }) {
           <CompactPlateBar plateValue={result.plate || plate} onReset={resetCheck} />
         )}
 
-        {limitLocked && <GuestLimitCard onAuth={goToAuth} />}
+        {limitLocked && <GuestLimitCard onAuth={goToAuth} isGuest={isGuest} />}
         {planLocked && <PlateQuotaCard verdict={planLocked} />}
         {isBusy && <SmartLoading text={loadingMessages[loadingIndex]} />}
         {status === 'not_found' && (
@@ -1232,7 +1234,7 @@ function ConversionCta({ isAuthenticated, saving, saved, onSave, onAuth, onExpor
   );
 }
 
-function GuestLimitCard({ onAuth }) {
+function GuestLimitCard({ onAuth, isGuest }) {
   return (
     <section className="bg-white border border-yellow-100 rounded-3xl p-5 mb-5 shadow-sm text-center">
       <LockKeyhole className="h-9 w-9 text-yellow-700 mx-auto mb-3" />
@@ -1246,7 +1248,7 @@ function GuestLimitCard({ onAuth }) {
         <Button onClick={onAuth} className="rounded-2xl font-bold" style={{ background: C.primary }}>
           הרשמה / התחברות
         </Button>
-        <Link to={createPageUrl('Auth')} className="inline-flex items-center justify-center px-4 py-2 rounded-2xl border border-gray-200 text-sm font-bold text-gray-700">
+        <Link to={guestLimitHomeHref(isGuest)} className="inline-flex items-center justify-center px-4 py-2 rounded-2xl border border-gray-200 text-sm font-bold text-gray-700">
           חזרה לבית
         </Link>
       </div>

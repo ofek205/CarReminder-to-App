@@ -343,7 +343,7 @@ function EmptyState() {
             <button className="px-8 py-3.5 rounded-2xl font-bold text-sm transition-all active:scale-[0.98]"
               style={{
                 background: C.yellow,
-                color: C.greenDark,
+                color: C.primaryDark,
                 boxShadow: '0 4px 16px rgba(255,191,0,0.3)',
               }}>
               תעד תאונה ראשונה

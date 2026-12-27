@@ -36,7 +36,7 @@
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
-    --radius: 0.5rem;
+    --radius: 12px;
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5.3% 26.1%;
     --sidebar-primary: 240 5.9% 10%;
@@ -95,6 +95,36 @@
     /* App-wide typography: Rubik (self-hosted via @fontsource, imported in
        main.jsx). Falls back to the system Hebrew sans if Rubik fails to load. */
     font-family: 'Rubik', system-ui, -apple-system, 'Segoe UI', 'Heebo', Arial, sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+}
+
+/* Pair 2 type scale. Shared utilities only — page-level classes stay put
+   so this PR does not collide with Pair 1 (tokens, BottomNav, vehicle cards).
+   Minimum readable size is 12px. Three weights on a typical screen:
+   400 body, 500 labels, 700/800 titles. */
+@layer components {
+  .ui-screen-title {
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+  .ui-card-title {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .ui-body {
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+  .ui-label {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
   }
 }
 

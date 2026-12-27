@@ -23,7 +23,7 @@ import { DateInput } from "@/components/ui/date-input";
  *                 the string as-is; both treat "" as "no value".
  *
  * Layout: date field (flex-1) + compact time field, gap-2 RTL row. Both
- * boxes reuse DateInput's visual language (h-12, rounded-2xl, #E5E0D8
+ * boxes reuse DateInput's visual language (h-12, rounded-ui-control, #E5E0D8
  * border, green focus ring).
  */
 
@@ -98,7 +98,7 @@ const DateTimeInput = React.forwardRef(({ className, value, onChange, disabled, 
       <div
         dir="rtl"
         className={cn(
-          "flex h-12 w-[92px] shrink-0 items-center gap-1 rounded-2xl border border-[#E5E0D8] bg-white px-2 shadow-sm transition-all focus-within:ring-2 focus-within:ring-[#4B7A53]/20 focus-within:border-[#4B7A53]",
+          "flex h-12 min-h-[44px] w-[92px] shrink-0 items-center gap-1 rounded-ui-control border border-[#E5E0D8] bg-white px-2 shadow-ui-card transition-all focus-within:ring-2 focus-within:ring-[#4B7A53]/20 focus-within:border-[#4B7A53]",
           disabled && "cursor-not-allowed opacity-50"
         )}
       >
@@ -113,7 +113,7 @@ const DateTimeInput = React.forwardRef(({ className, value, onChange, disabled, 
           disabled={disabled}
           placeholder="HH:mm"
           aria-label="שעה"
-          className="min-w-0 flex-1 bg-transparent py-2 text-center text-sm font-medium tabular-nums text-[#1C2E20] placeholder:text-[#C0B8AD] focus:outline-none disabled:cursor-not-allowed"
+          className="min-w-0 flex-1 bg-transparent py-2 text-center text-ui-body font-normal tabular-nums text-[#1C2E20] placeholder:text-[#C0B8AD] focus:outline-none disabled:cursor-not-allowed"
         />
       </div>
     </div>

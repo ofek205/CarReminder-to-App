@@ -15,6 +15,12 @@ module.exports = {
   			'cr-xl':   'var(--cr-radius-xl)',
   			'cr-2xl':  'var(--cr-radius-2xl)',
   			'cr-full': 'var(--cr-radius-full)',
+  			// Pair 2 scale. Lives here (not tokens.css) so this PR stays
+  			// conflict-free with Pair 1, which owns the token files.
+  			'ui-control': '12px',
+  			'ui-card':    '16px',
+  			'ui-surface': '24px',
+  			'ui-pill':    '9999px',
   		},
   		boxShadow: {
   			'cr-xs':       'var(--cr-shadow-xs)',
@@ -23,6 +29,8 @@ module.exports = {
   			'cr-lg':       'var(--cr-shadow-lg)',
   			'cr-card':     'var(--cr-shadow-card)',
   			'cr-floating': 'var(--cr-shadow-floating)',
+  			'ui-card':  '0 1px 3px rgba(17, 24, 39, 0.06), 0 1px 2px rgba(17, 24, 39, 0.04)',
+  			'ui-float': '0 12px 32px rgba(17, 24, 39, 0.14)',
   		},
   		fontSize: {
   			'cr-xs':   ['var(--cr-font-size-xs)',   { lineHeight: 'var(--cr-line-height-normal)' }],
@@ -31,6 +39,12 @@ module.exports = {
   			'cr-lg':   ['var(--cr-font-size-lg)',   { lineHeight: 'var(--cr-line-height-tight)'  }],
   			'cr-xl':   ['var(--cr-font-size-xl)',   { lineHeight: 'var(--cr-line-height-tight)'  }],
   			'cr-2xl':  ['var(--cr-font-size-2xl)',  { lineHeight: 'var(--cr-line-height-tight)'  }],
+  			// Pair 2 type scale. Minimum readable size is 12px.
+  			'ui-screen':     ['28px', { lineHeight: '1.2', fontWeight: '800' }],
+  			'ui-card-title': ['18px', { lineHeight: '1.2', fontWeight: '700' }],
+  			'ui-body':       ['16px', { lineHeight: '1.5', fontWeight: '400' }],
+  			'ui-label':      ['13px', { lineHeight: '1.4', fontWeight: '500' }],
+  			'ui-min':        ['12px', { lineHeight: '1.4', fontWeight: '500' }],
   		},
   		fontWeight: {
   			'cr-regular':  '400',

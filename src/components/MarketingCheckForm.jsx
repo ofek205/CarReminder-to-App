@@ -32,6 +32,7 @@ export default function MarketingCheckForm() {
       if (!validation.ok) { setError(validation.message); plateInput.current?.focus(); marketingEvent('check_validation_error', 'home'); return; }
       // Router state keeps the plate out of URLs and referrer/analytics logs.
       marketingEvent('check_submit', 'home');
+      try { sessionStorage.setItem('vehicle_quick_check_prefill_plate', validation.plate); } catch {}
       navigate('/website/vehicle-check', { state: { marketingPlate: validation.plate } });
     } catch { setError('לא הצלחנו לפתוח את הבדיקה. נסו שוב.'); }
     finally { setSubmitting(false); }

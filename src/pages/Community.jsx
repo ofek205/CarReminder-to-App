@@ -367,7 +367,7 @@ export default function Community() {
                 </div>
                 <div className="absolute -top-1 -right-1 w-8 h-8 rounded-full flex items-center justify-center"
                   style={{ background: C.yellow, boxShadow: '0 2px 8px rgba(255,191,0,0.4)' }}>
-                  <PenLine className="w-4 h-4 text-white" />
+                  <PenLine className="w-4 h-4" style={{ color: C.text }} />
                 </div>
               </div>
               <h3 className="text-lg font-bold mb-2" style={{ color: C.gray800 }}>הקהילה מחכה לך</h3>

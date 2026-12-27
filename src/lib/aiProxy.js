@@ -5,24 +5,18 @@
  * selection, fallback, and per-user rate limiting.
  *
  * Why this changed:
- *   Earlier versions read VITE_GEMINI_API_KEY / VITE_GROQ_API_KEY /
- *   VITE_ANTHROPIC_API_KEY directly from the browser bundle and called
- *   each provider over CORS. Vite inlines every VITE_* var into the
- *   built JS, so anyone downloading the bundle could lift the keys and
- *   burn quota against them. The keys now live only in Supabase Edge
- *   Function secrets — the browser never sees them.
- *
- * The only dev fallback preserved: if the user explicitly sets
- * VITE_ANTHROPIC_API_KEY in their local .env.local AND we're in DEV
- * mode, we still allow a direct Claude call for offline/local testing
- * against Deno. Production builds never take this path.
+ *   Earlier versions read provider API keys from VITE_-prefixed env vars
+ *   in the browser bundle and called each provider over CORS. Vite inlines
+ *   every VITE_* var into the built JS, so anyone downloading the bundle
+ *   could lift the keys and burn quota against them. The keys now live
+ *   only in Supabase Edge Function secrets — the browser never sees them.
+ *   There is no client-side provider fallback.
  */
 
 import { isAiScanEnabled, emitAiScanDisabled } from './aiScanGate';
 import { requireAiConsent } from './aiConsentGate';
 import { capWallAction } from './billingGate';
 
-const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 // Cold-start on Gemini can push a single request to 15-25s, plus our
 // own network overhead. 45s gives headroom without leaving the user
 // hanging forever.
@@ -252,30 +246,6 @@ async function callEdgeProxy(body) {
 }
 
 /**
- * Dev-only fallback: direct call to Claude with a local key. Never runs
- * in a production build.
- */
-async function callClaudeDev(body) {
-  if (import.meta.env.PROD) return null;
-  const apiKey = import.meta.env.VITE_ANTHROPIC_API_KEY;
-  if (!apiKey) return null;
-
-  const res = await fetchWithTimeout(ANTHROPIC_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true',
-    },
-    body: JSON.stringify(body),
-  });
-
-  if (!res.ok) throw new Error(`Claude API error: ${res.status}`);
-  return await res.json();
-}
-
-/**
  * Send an AI request — routes through the Edge Function proxy.
  * @param {object} body - Claude-format request body
  * @returns {Promise<object>} - Response with { content: [{ text }] }
@@ -350,25 +320,12 @@ export async function aiRequest(body) {
     // Previous version only re-threw 4 codes and swallowed the rest,
     // turning every transient 503/timeout into a generic "AI לא זמין"
     // — which hid the real reason from the user (e.g., "Groq is down,
-    // pick another provider"). We now propagate any coded error and
-    // keep the dev-fallback path only as a last resort for *uncoded*
-    // failures (truly unexpected exceptions).
+    // pick another provider"). We now propagate any coded error.
     if (err?.code) {
       if (import.meta.env.DEV) console.warn('[aiRequest] coded failure:', err.code, err.message);
       throw err;
     }
     if (import.meta.env.DEV) console.warn('ai-proxy edge function failed (no code):', err?.message);
-  }
-
-  // Dev offline fallback. Only reached when callEdgeProxy threw an
-  // uncoded error (very rare — JSON parse failure, fetch internals).
-  if (!import.meta.env.PROD) {
-    try {
-      const claudeResult = await callClaudeDev(body);
-      if (claudeResult) return claudeResult;
-    } catch (err) {
-      if (import.meta.env.DEV) console.warn('Claude dev fallback failed:', err?.message);
-    }
   }
 
   const e = new Error('שירות ה-AI לא זמין כעת. נסה שוב בעוד רגע.');
