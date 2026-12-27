@@ -34,14 +34,9 @@ import {
   useTickEverySecond,
 } from '@/components/business/system';
 import { C } from '@/lib/designTokens';
+import { daysUntil } from '@/components/shared/ReminderEngine';
 
 // ---------- helpers ---------------------------------------------------
-
-function daysUntil(dateStr) {
-  if (!dateStr) return null;
-  const diff = new Date(dateStr).getTime() - new Date().getTime();
-  return Math.ceil(diff / (1000 * 60 * 60 * 24));
-}
 
 const fmtMoney = (n, c = 'ILS') =>
   new Intl.NumberFormat('he-IL', {

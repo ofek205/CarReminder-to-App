@@ -20,14 +20,9 @@ import { useWorkspace } from '@/contexts/WorkspaceContext';
 import useWorkspaceRole from '@/hooks/useWorkspaceRole';
 import { db } from '@/lib/supabaseEntities';
 import { withTimeout } from '@/lib/supabaseQuery';
+import { daysUntil } from '../components/shared/ReminderEngine';
 
 //  Helpers 
-function daysUntil(dateStr) {
-  if (!dateStr) return null;
-  const diff = new Date(dateStr) - new Date();
-  return Math.ceil(diff / (1000 * 60 * 60 * 24));
-}
-
 function getWorstStatus(vehicle) {
   const testD = daysUntil(vehicle.test_due_date);
   const insD = daysUntil(vehicle.insurance_due_date);
