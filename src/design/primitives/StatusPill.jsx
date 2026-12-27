@@ -30,8 +30,8 @@ const statusMap = {
 };
 
 const sizeClasses = {
-  sm: 'h-[22px] px-2 text-[11px] gap-1',
-  md: 'h-7 px-2.5 text-cr-xs gap-1.5',
+  sm: 'h-[22px] px-2 text-ui-min gap-1',
+  md: 'h-7 px-2.5 text-ui-min gap-1.5',
 };
 
 const iconSizes = { sm: 11, md: 13 };
@@ -51,7 +51,7 @@ export default function StatusPill({
   return (
     <span
       className={[
-        'inline-flex items-center rounded-cr-full border font-cr-semibold whitespace-nowrap',
+        'inline-flex items-center rounded-ui-pill border font-medium whitespace-nowrap',
         meta.bg,
         meta.fg,
         meta.border,
