@@ -166,7 +166,11 @@ export function marketingPrerender() {
           await fs.writeFile(destination, html);
         }
         if (origin) {
-          const urls = marketingRoutes.filter(route => route !== '/website/vehicle-check').map(route => `<url><loc>${escape(origin + route)}</loc></url>`).join('');
+          const lastmodByRoute = { '/website/accident-documentation': '2026-12-27' };
+          const urls = marketingRoutes.filter(route => route !== '/website/vehicle-check').map(route => {
+            const lastmod = lastmodByRoute[route] ? `<lastmod>${lastmodByRoute[route]}</lastmod>` : '';
+            return `<url><loc>${escape(origin + route)}</loc>${lastmod}</url>`;
+          }).join('');
           await fs.writeFile(path.join(output, 'website/sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
         }
         // robots.txt is emitted here, not shipped from public/, so that the
