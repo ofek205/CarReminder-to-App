@@ -60,6 +60,21 @@ html[class*="a11y-font"] .text-4xl,
 html.native-app .text-4xl           { font-size: calc(2.25rem  * var(--a11y-text-scale, 1)) !important; }
 html[class*="a11y-font"] .text-5xl,
 html.native-app .text-5xl           { font-size: calc(3rem     * var(--a11y-text-scale, 1)) !important; }
+/* Pair 2 shared type scale — keep a11y / native 1.10 scaling on the new utilities. */
+html[class*="a11y-font"] .text-ui-min,
+html.native-app .text-ui-min        { font-size: calc(12px * var(--a11y-text-scale, 1)) !important; }
+html[class*="a11y-font"] .text-ui-label,
+html[class*="a11y-font"] .ui-label,
+html.native-app .text-ui-label      { font-size: calc(13px * var(--a11y-text-scale, 1)) !important; }
+html[class*="a11y-font"] .text-ui-body,
+html[class*="a11y-font"] .ui-body,
+html.native-app .text-ui-body       { font-size: calc(16px * var(--a11y-text-scale, 1)) !important; }
+html[class*="a11y-font"] .text-ui-card-title,
+html[class*="a11y-font"] .ui-card-title,
+html.native-app .text-ui-card-title { font-size: calc(18px * var(--a11y-text-scale, 1)) !important; }
+html[class*="a11y-font"] .text-ui-screen,
+html[class*="a11y-font"] .ui-screen-title,
+html.native-app .text-ui-screen     { font-size: calc(28px * var(--a11y-text-scale, 1)) !important; }
 
 /*  Readable font  */
 html.a11y-readable-font,
