@@ -381,7 +381,7 @@ function RenewalDialog({ open, onClose, dateField, vehicle, vesselMode, T }) {
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) { onClose(); reset(); } }}>
       <DialogContent
-        className="max-w-sm mx-4"
+        className="w-[calc(100vw-2rem)] max-w-sm"
         dir="rtl"
         onPointerDownOutside={(e) => {
           const t = e.target;
@@ -392,8 +392,8 @@ function RenewalDialog({ open, onClose, dateField, vehicle, vesselMode, T }) {
           if (t instanceof Element && t.closest('[data-radix-popper-content-wrapper]')) e.preventDefault();
         }}
       >
-        <DialogHeader>
-          <DialogTitle className="text-base font-bold">{step === 'done' ? '✅ עודכן!' : `חידוש ${docLabel}`}</DialogTitle>
+        <DialogHeader className="pe-14 text-right sm:text-right">
+          <DialogTitle className="text-base font-bold text-right">{step === 'done' ? '✅ עודכן!' : `חידוש ${docLabel}`}</DialogTitle>
         </DialogHeader>
 
         {/* Upload step — three actions: camera / upload / continue-without-doc.

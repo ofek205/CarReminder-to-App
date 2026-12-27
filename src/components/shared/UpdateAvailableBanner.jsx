@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Sparkles, X } from 'lucide-react';
 import useUpdateAvailable, { snoozeUpdateBanner } from '@/hooks/useUpdateAvailable';
 import ReleaseHighlightList from '@/components/shared/ReleaseHighlightList';
@@ -7,6 +8,81 @@ import {
   storeUpdateCta,
 } from '@/lib/releasePopupCopy';
 import { UPDATE_POPUP_FONT, UPDATE_POPUP_THEME as T } from '@/components/shared/updatePopupTheme';
+
+export const UPDATE_BANNER_ROOT_ATTR = 'data-update-available-banner';
+
+/**
+ * True when a Radix/app modal other than this banner is on screen.
+ *
+ * GuestWelcomePopup is a modal Dialog. While it is open, Radix sets
+ * `document.body.style.pointerEvents = "none"` and re-enables pointer
+ * events only on the dialog layer. UpdateAvailableBanner used to paint
+ * above that dialog (z-10000 vs z-50) without opting back into pointer
+ * events, so taps fell through to the guest welcome controls underneath.
+ */
+export function hasOpenAppModal(doc = typeof document !== 'undefined' ? document : null) {
+  if (!doc?.querySelectorAll) return false;
+  const dialogs = doc.querySelectorAll('[role="dialog"]');
+  for (const el of dialogs) {
+    if (el.getAttribute?.(UPDATE_BANNER_ROOT_ATTR) === 'true') continue;
+    if (el.getAttribute?.('data-state') === 'closed') continue;
+    if (el.getAttribute?.('aria-hidden') === 'true') continue;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Radix restores body pointer-events when the last modal unmounts. If a
+ * stacked overlay interrupted that cleanup, the iPhone session froze with
+ * `pointer-events: none` still on body. Only clear it when no other modal
+ * is open, so an actually-open dialog keeps its outside-click lock.
+ */
+export function restoreBodyPointerEventsIfStuck(doc = typeof document !== 'undefined' ? document : null) {
+  try {
+    if (!doc?.body) return;
+    if (hasOpenAppModal(doc)) return;
+    if (doc.body.style?.pointerEvents === 'none') {
+      doc.body.style.pointerEvents = '';
+    }
+  } catch {
+    // Restricted DOM: never throw from a dismiss handler.
+  }
+}
+
+function useDeferForOpenModal(active) {
+  const [blocked, setBlocked] = useState(() => Boolean(active && hasOpenAppModal()));
+
+  useEffect(() => {
+    if (!active) {
+      setBlocked(false);
+      return undefined;
+    }
+
+    const sync = () => {
+      const next = hasOpenAppModal();
+      setBlocked((prev) => (prev === next ? prev : next));
+    };
+    sync();
+
+    let observer = null;
+    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.body) {
+      observer = new MutationObserver(sync);
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-state', 'aria-hidden', 'role', 'open'],
+      });
+    }
+
+    return () => {
+      observer?.disconnect();
+    };
+  }, [active]);
+
+  return blocked;
+}
 
 /**
  * UpdateAvailableBanner: centered popup telling native users a newer
@@ -38,19 +114,29 @@ export function UpdateAvailableDialog({
 }) {
   const storeName = platform === 'ios' ? 'App Store' : 'Google Play';
 
+  const stopLayerEvent = (e) => {
+    e.stopPropagation();
+  };
+
   return (
     <div
       dir="rtl"
       role="dialog"
       aria-modal="true"
       aria-label={UPDATE_AVAILABLE_COPY.ariaLabel}
+      data-update-available-banner="true"
       className="fixed inset-0 z-[10000] flex items-center justify-center p-4"
       style={{
         background: animIn ? T.overlay : 'rgba(20, 38, 26, 0)',
         transition: 'background 300ms ease-out',
         fontFamily: UPDATE_POPUP_FONT,
+        pointerEvents: 'auto',
       }}
-      onClick={onSnooze}
+      onPointerDown={stopLayerEvent}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSnooze?.();
+      }}
     >
       <div
         className="max-w-sm w-full"
@@ -61,7 +147,9 @@ export function UpdateAvailableDialog({
           transition: animIn
             ? 'transform 350ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 300ms ease-out'
             : 'transform 200ms ease-in, opacity 200ms ease-in',
+          pointerEvents: 'auto',
         }}
+        onPointerDown={stopLayerEvent}
         onClick={(e) => e.stopPropagation()}
       >
         <div
@@ -75,7 +163,10 @@ export function UpdateAvailableDialog({
           <div className="relative px-5 pt-5 pb-4" style={{ background: T.softGreen }}>
             <button
               type="button"
-              onClick={onSnooze}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSnooze?.();
+              }}
               aria-label={UPDATE_AVAILABLE_COPY.closeAria}
               className="absolute top-3 end-3 flex items-center justify-center rounded-xl"
               style={{
@@ -173,7 +264,10 @@ export function UpdateAvailableDialog({
           <div className="px-5 pt-3 pb-5" style={{ background: T.card }}>
             <button
               type="button"
-              onClick={onUpdate}
+              onClick={(e) => {
+                e.stopPropagation();
+                onUpdate?.();
+              }}
               className="w-full rounded-2xl font-bold text-center transition-all active:scale-[0.98]"
               style={{
                 minHeight: 48,
@@ -188,7 +282,10 @@ export function UpdateAvailableDialog({
 
             <button
               type="button"
-              onClick={onSnooze}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSnooze?.();
+              }}
               className="w-full mt-2 rounded-2xl text-center text-sm font-bold"
               style={{
                 minHeight: 44,
@@ -208,12 +305,13 @@ export function UpdateAvailableDialog({
 
 export default function UpdateAvailableBanner() {
   const { show, currentVersion, latestVersion, storeUrl, platform } = useUpdateAvailable();
+  const blockedByModal = useDeferForOpenModal(show);
 
   const [visible, setVisible] = useState(false);
   const [animIn, setAnimIn] = useState(false);
 
   useEffect(() => {
-    if (show) {
+    if (show && !blockedByModal) {
       setVisible(true);
       requestAnimationFrame(() => requestAnimationFrame(() => setAnimIn(true)));
     } else {
@@ -221,13 +319,20 @@ export default function UpdateAvailableBanner() {
       const t = setTimeout(() => setVisible(false), 250);
       return () => clearTimeout(t);
     }
-  }, [show]);
+  }, [show, blockedByModal]);
+
+  useEffect(() => () => {
+    restoreBodyPointerEventsIfStuck();
+  }, []);
 
   if (!visible) return null;
 
   const closeWithAnimation = () => {
     setAnimIn(false);
-    setTimeout(() => setVisible(false), 250);
+    setTimeout(() => {
+      setVisible(false);
+      restoreBodyPointerEventsIfStuck();
+    }, 250);
   };
 
   const handleSnooze = () => {
@@ -245,7 +350,7 @@ export default function UpdateAvailableBanner() {
     closeWithAnimation();
   };
 
-  return (
+  const dialog = (
     <UpdateAvailableDialog
       currentVersion={currentVersion}
       latestVersion={latestVersion}
@@ -256,4 +361,9 @@ export default function UpdateAvailableBanner() {
       animIn={animIn}
     />
   );
+
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(dialog, document.body);
+  }
+  return dialog;
 }
