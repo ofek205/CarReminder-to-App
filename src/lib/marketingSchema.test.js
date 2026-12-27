@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import { guides, productPages } from './marketingContent';
 import {
-  APPLE_STORE_URL, GOOGLE_PLAY_URL, faqJsonLd, guideJsonLd, guidePublishedDates,
+  APPLE_STORE_URL, GOOGLE_PLAY_URL, faqJsonLd, faqPairs, guideJsonLd, guidePublishedDates,
   mobileAppJsonLd, organizationJsonLd, pageJsonLd,
 } from './marketingSchema';
 
@@ -97,6 +97,22 @@ describe('marketing JSON-LD', () => {
     expect(pageJsonLd('x', [])['@graph'].map(n => n['@type'])).toEqual(['BreadcrumbList']);
     expect(pageJsonLd('x', undefined)['@graph'].map(n => n['@type'])).toEqual(['BreadcrumbList']);
     expect(faqJsonLd([['q', 'a']]).mainEntity[0].acceptedAnswer.text).toBe('a');
+  });
+
+  it('normalizes guide FAQ tuples and { q, a } objects, and ignores empty lists', () => {
+    expect(faqPairs(undefined)).toEqual([]);
+    expect(faqPairs([])).toEqual([]);
+    expect(faqPairs([['q1', 'a1']])).toEqual([['q1', 'a1']]);
+    expect(faqPairs([{ q: 'q2', a: 'a2' }])).toEqual([['q2', 'a2']]);
+    const withFaq = guides.find(guide => guide.slug === 'maintenance-log');
+    expect(faqPairs(withFaq.faq)).toHaveLength(5);
+    expect(faqJsonLd(faqPairs(withFaq.faq)).mainEntity.map(item => item.name)).toEqual(withFaq.faq.map(([question]) => question));
+    const testReminder = guides.find(guide => guide.slug === 'test-reminder');
+    expect(faqPairs(testReminder.faq)).toHaveLength(3);
+    expect(faqJsonLd(faqPairs(testReminder.faq)).mainEntity.map(item => item.name)).toEqual(testReminder.faq.map(([question]) => question));
+    for (const guide of guides.filter(item => item.slug !== 'maintenance-log' && item.slug !== 'test-reminder')) {
+      expect(guide.faq).toBeUndefined();
+    }
   });
 
   it('describes the organisation with only what the repo can vouch for', () => {

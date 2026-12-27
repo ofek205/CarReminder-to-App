@@ -1,6 +1,4 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import MarketingJsonLd from '@/components/MarketingJsonLd';
-import { faqJsonLd } from '@/lib/marketingSchema';
 import { appStoreUrl, googlePlayUrl } from '@/lib/storeLinks';
 import {
   consumeTestCheckPendingSubmit,
@@ -62,7 +60,7 @@ function ResultCard({ view }) {
   </div>;
 }
 
-export default function MarketingTestValidityCheck({ faq = [] }) {
+export default function MarketingTestValidityCheck() {
   const inputRef = useRef(null);
   const requestRef = useRef(0);
   const pendingRef = useRef(false);
@@ -154,7 +152,6 @@ export default function MarketingTestValidityCheck({ faq = [] }) {
   }, []);
 
   return <>
-    {faq.length > 0 && <MarketingJsonLd data={faqJsonLd(faq)} />}
     <section className="cm-test-check" aria-labelledby="cm-test-check-heading">
       <h2 id="cm-test-check-heading">בדיקת תוקף טסט לפי מספר רכב</h2>
       <p>הקלידו מספר רישוי של 7 או 8 ספרות, ונבדוק את תאריך התוקף במאגר הציבורי.</p>
@@ -193,9 +190,5 @@ export default function MarketingTestValidityCheck({ faq = [] }) {
       <p className="cm-test-check-note">הנתונים ממאגר הרכב הציבורי של משרד התחבורה באתר data.gov.il. ייתכן שהמידע אינו מעודכן. זה אינו אתר ממשלתי.</p>
       <noscript><p>בלי JavaScript אי אפשר להריץ את הבדיקה מכאן. את מועד התוקף אפשר לראות ברישיון הרכב או באזור האישי הממשלתי.</p></noscript>
     </section>
-    {faq.length > 0 && <section className="cm-test-faq" aria-labelledby="cm-test-faq-heading">
-      <h2 id="cm-test-faq-heading">שאלות על תוקף הטסט</h2>
-      {faq.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}
-    </section>}
   </>;
 }

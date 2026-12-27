@@ -103,6 +103,9 @@ export function marketingPrerender() {
         for (const route of marketingRoutes) {
           const meta = marketingMetadata(route);
           // Never render a lookup or cached report at build time.
+          // Guide pages SSR through Marketing.jsx, including an optional
+          // visible FAQ block and FAQPage JSON-LD when the guide has `faq`.
+          // Guides without `faq` stay unchanged: no extra section, no FAQPage.
           const markup = route === '/website/vehicle-check'
             ? '<main dir="rtl"><h1>בדיקת רכב לפי מספר רישוי</h1><p>הקלידו מספר רישוי באתר כדי לראות את הנתונים הזמינים ולהוריד מסמך.</p><a href="/website#check">לטופס בדיקת הרכב</a></main>'
             : renderToString(React.createElement(StaticRouter, { location: route }, React.createElement(Marketing)));
@@ -175,7 +178,11 @@ export function marketingPrerender() {
           await fs.writeFile(destination, html);
         }
         if (origin) {
-          const urls = marketingRoutes.filter(route => route !== '/website/vehicle-check').map(route => `<url><loc>${escape(origin + route)}</loc></url>`).join('');
+          const lastmodByRoute = { '/website/accident-documentation': '2026-12-27' };
+          const urls = marketingRoutes.filter(route => route !== '/website/vehicle-check').map(route => {
+            const lastmod = lastmodByRoute[route] ? `<lastmod>${lastmodByRoute[route]}</lastmod>` : '';
+            return `<url><loc>${escape(origin + route)}</loc>${lastmod}</url>`;
+          }).join('');
           await fs.writeFile(path.join(output, 'website/sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
         }
         // robots.txt is emitted here, not shipped from public/, so that the
