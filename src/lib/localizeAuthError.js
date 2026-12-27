@@ -10,18 +10,30 @@
 // because the UX guidance ("try to sign in") materially helps real
 // users, and signup enumeration is mitigated by Supabase's per-IP
 // rate limit + the verification email gate.
-export function localizeAuthError(msg) {
+//
+// context:
+//   'login' | 'oauth' — sign-in flows; fallback and rate-limit copy
+//                       must not talk about sending email.
+//   'email'           — signup, password reset, resend verification.
+export function localizeAuthError(msg, context = 'email') {
   const m = (msg || '').toLowerCase();
-  if (m.includes('rate limit') || m.includes('too many') || m.includes('for security purposes'))
-    return 'נשלחו יותר מדי אימיילים. נסה/י שוב בעוד מספר דקות.';
+  const isSignIn = context === 'login' || context === 'oauth';
+
+  if (m.includes('rate limit') || m.includes('too many') || m.includes('for security purposes')) {
+    return isSignIn
+      ? 'יותר מדי ניסיונות. נסה/י שוב בעוד כמה דקות.'
+      : 'נשלחו יותר מדי אימיילים. נסה/י שוב בעוד מספר דקות.';
+  }
   if (m.includes('redirect') && (m.includes('not allowed') || m.includes('invalid')))
     return 'שגיאת תצורה זמנית. אם הבעיה ממשיכה, פנה/י לתמיכה.';
+  if (m.includes('email not confirmed'))
+    return 'יש לאמת את כתובת האימייל לפני ההתחברות.';
   if (
     m.includes('user not found') ||
     m.includes('not registered') ||
     m.includes('no user') ||
     m.includes('invalid login credentials')
-  ) return 'אימייל או סיסמה שגויים. אם הבעיה חוזרת — אפס/י סיסמה.';
+  ) return 'אימייל או סיסמה שגויים. אם הבעיה חוזרת, אפס/י סיסמה.';
   if (m.includes('already registered')) return 'האימייל הזה כבר רשום. נסה להתחבר.';
   // Chrome/Firefox: "Failed to fetch" / "NetworkError…". Safari: "Load failed".
   // Also catch an explicit offline signal if the auth client surfaces one.
@@ -32,5 +44,7 @@ export function localizeAuthError(msg) {
     m.includes('load failed')
   )
     return 'בעיית רשת. בדוק/י את החיבור ונסה/י שוב.';
-  return 'שליחת האימייל נכשלה. נסה/י שוב או פנה/י לתמיכה.';
+  return isSignIn
+    ? 'שגיאה בהתחברות. נסה/י שוב.'
+    : 'שליחת האימייל נכשלה. נסה/י שוב או פנה/י לתמיכה.';
 }

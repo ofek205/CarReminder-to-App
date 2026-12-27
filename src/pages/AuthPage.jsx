@@ -597,7 +597,7 @@ export default function AuthPage() {
         });
         if (error) {
           console.warn('signInWithIdToken (apple) error:', error.message);
-          setError(localizeAuthError(error.message));
+          setError(localizeAuthError(error.message, 'oauth'));
           setOauthLoading('');
           return;
         }
@@ -642,7 +642,7 @@ export default function AuthPage() {
             skipBrowserRedirect: true,
           },
         });
-        if (error) { setError(localizeAuthError(error.message)); setOauthLoading(''); return; }
+        if (error) { setError(localizeAuthError(error.message, 'oauth')); setOauthLoading(''); return; }
 
         // Custom Tabs (windowName: '_blank') keeps the OAuth flow inside
         // the app shell rather than launching a separate Chrome tab —
@@ -657,7 +657,7 @@ export default function AuthPage() {
         // after a generous timeout so the user can retry.
         setTimeout(() => setOauthLoading(''), 60_000);
       } catch (e) {
-        setError(e.message ? localizeAuthError(e.message) : 'שגיאה בהתחברות');
+        setError(e.message ? localizeAuthError(e.message, 'oauth') : 'שגיאה בהתחברות');
         setOauthLoading('');
       }
     } else {
@@ -666,7 +666,7 @@ export default function AuthPage() {
         provider,
         options: { redirectTo: window.location.origin + createPageUrl('Dashboard') },
       });
-      if (error) setError(localizeAuthError(error.message));
+      if (error) setError(localizeAuthError(error.message, 'oauth'));
       setOauthLoading('');
     }
   };
@@ -688,7 +688,7 @@ export default function AuthPage() {
       });
       if (error) {
         console.warn('resend signup OTP error:', error.message);
-        setError(localizeAuthError(error.message));
+        setError(localizeAuthError(error.message, 'email'));
       } else {
         setSuccess('קוד חדש נשלח לאימייל שלך');
         setResendCooldown(60);
@@ -816,7 +816,7 @@ export default function AuthPage() {
           if (m.includes('expired') || m.includes('invalid') || m.includes('token'))
             setError('הקוד שגוי או שפג תוקפו. נסה/י שוב או שלח/י קוד חדש.');
           else
-            setError(localizeAuthError(error.message));
+            setError(localizeAuthError(error.message, 'login'));
         } else {
           try { sessionStorage.removeItem('cr_pending_verify_email'); } catch {}
           // EULA audit-row insert: the user is now authenticated, so RLS
@@ -871,7 +871,7 @@ export default function AuthPage() {
           // Log the raw message so we can diagnose new failure modes
           // from Sentry/console without exposing the user to English.
           console.warn('resetPasswordForEmail error:', error.message);
-          setError(localizeAuthError(error.message));
+          setError(localizeAuthError(error.message, 'email'));
         } else {
           // Drop a session-scoped marker so the return trip can recognise
           // this tab/device as the one that asked for the reset. PKCE
@@ -973,7 +973,7 @@ export default function AuthPage() {
           }
         }
         const { error } = await supabase.auth.signInWithPassword({ email: effectiveEmail, password: effectivePassword });
-        if (error) setError(localizeAuthError(error.message));
+        if (error) setError(localizeAuthError(error.message, 'login'));
         else import('@/lib/analytics').then(({ trackEvent, EVENTS }) => trackEvent(EVENTS.AUTH_LOGIN));
       } else {
         if (password.length < 6) { setError('הסיסמה חייבת להכיל לפחות 6 תווים'); setLoading(false); return; }
@@ -990,7 +990,7 @@ export default function AuthPage() {
         });
         if (error) {
           console.warn('signUp error:', error.message);
-          setError(localizeAuthError(error.message));
+          setError(localizeAuthError(error.message, 'email'));
         } else if (data?.session) {
           // Supabase Auth → "Confirm email" is OFF. The signUp call
           // already created a session, so the user is fully logged in.
