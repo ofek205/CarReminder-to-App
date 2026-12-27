@@ -19,6 +19,9 @@ function needsFullApp(pathname) {
 function LeaveLiteShell() {
   const location = useLocation();
   useEffect(() => {
+    window.__crMarketingHydrated = true;
+  }, []);
+  useEffect(() => {
     if (!needsFullApp(location.pathname)) return;
     const next = `${location.pathname}${location.search}${location.hash}`;
     window.location.assign(next);

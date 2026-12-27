@@ -121,6 +121,7 @@ export default function VehicleCheck({ marketingPlate }) {
   useEffect(() => {
     if (marketingPlate) {
       const requestedPlate = normalizeQuickCheckPlate(marketingPlate).slice(0, 8);
+      try { sessionStorage.removeItem(QUICK_CHECK_PREFILL_KEY); } catch {}
       setPlate(requestedPlate);
       const previousResult = readLastQuickCheckResult();
       if (previousResult?.plate === requestedPlate) {
