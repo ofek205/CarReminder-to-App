@@ -5,7 +5,15 @@ import { guides, productPages } from '@/lib/marketingContent';
 import MarketingSectionBody from '@/components/MarketingSectionBody';
 
 export default function MarketingProductPage({ product }) {
-  const related = (product.relatedPages || []).map(slug => ({ slug, title: productPages.find(page => page.slug === slug)?.title || (slug === 'business' ? 'ניהול צי לעסקים' : 'בדיקת רכב לפי מספר רישוי') }));
+  const related = (product.relatedPages || []).map(slug => {
+    const page = productPages.find(item => item.slug === slug);
+    // Related nav currently labels pages by `title`. Keep the previous visible
+    // label when `title` is updated for the document tag only.
+    const title = slug === 'heavy-equipment'
+      ? (page?.heading || page?.title)
+      : (page?.title || (slug === 'business' ? 'ניהול צי לעסקים' : 'בדיקת רכב לפי מספר רישוי'));
+    return { slug, title };
+  });
   return <article className="cm-section cm-wrap cm-product-page">
     <div><Link className="cm-text-link" to="/website">חזרה לאתר <ArrowLeft size={17} /></Link><h1>{product.heading || product.title}</h1><p className="cm-article-lead">{product.text}</p>
       <div className="cm-product-toc" aria-label="תוכן העמוד">{product.sections.map(([heading], index) => <a key={heading} href={`#detail-${index}`}>{heading}</a>)}</div>
