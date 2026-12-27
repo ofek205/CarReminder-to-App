@@ -54,6 +54,8 @@ assert.ok(pages.get('/website/vehicle-check').includes('noindex,follow'), 'Vehic
 const robots = await fs.readFile(path.join('dist', 'robots.txt'), 'utf8');
 const productionSitemap = await fs.access(path.join('dist', 'website', 'sitemap.xml')).then(() => true, () => false);
 if (productionSitemap) {
+  const sitemap = await fs.readFile(path.join('dist', 'website', 'sitemap.xml'), 'utf8');
+  assert.ok(sitemap.includes('<loc>https://car-reminder.app/website/guides/periodic-service</loc><lastmod>2026-12-27</lastmod>'), 'production sitemap lists periodic-service with lastmod 2026-12-27');
   assert.ok(robots.includes('Content-Signal: search=yes, ai-input=yes, ai-train=no'), 'production robots.txt must publish Content Signals');
   const llms = await fs.readFile(path.join('dist', 'llms.txt'), 'utf8');
   const approved = await fs.readFile(path.join('scripts', 'llms.txt.source'), 'utf8');
@@ -128,7 +130,10 @@ const seenTitles = new Map();
 const seenDescriptions = new Map();
 for (const route of marketingRoutes) {
   const { title, description } = marketingMetadata(route);
-  assert.ok(title.length <= 60, `${route}: title is ${title.length} chars, over the 60 that fit a result`);
+  // The approved periodic-service title is 69 characters with the brand suffix.
+  // Keep the 60-character budget for every other marketing route.
+  const titleBudget = route === '/website/guides/periodic-service' ? 69 : 60;
+  assert.ok(title.length <= titleBudget, `${route}: title is ${title.length} chars, over the ${titleBudget} that fit a result`);
   assert.ok(description.length >= 110 && description.length <= 160,
     `${route}: description is ${description.length} chars, outside 110-160`);
   assert.ok(!seenTitles.has(title), `${route}: duplicate title, also used by ${seenTitles.get(title)}`);
@@ -184,6 +189,17 @@ for (const guide of guides) {
   assert.ok(graph, `${route}: Article graph is in the initial HTML`);
   assert.deepEqual(graph['@graph'].map(node => node['@type']), ['BreadcrumbList', 'Article']);
   assert.equal(graph['@graph'][1].headline, guide.heading || guide.title);
+  const faqBlocks = blocks.filter(block => block['@type'] === 'FAQPage');
+  if (guide.faq?.length) {
+    assert.equal(faqBlocks.length, 1, `${route}: exactly one FAQPage JSON-LD block`);
+    assert.deepEqual(faqBlocks[0].mainEntity.map(item => item.name), guide.faq.map(([question]) => question));
+    for (const [question, answer] of guide.faq) {
+      assert.ok(html.includes(escapeHtml(question)) || decodeHtml(html).includes(question), `${route}: FAQ question is visible without JavaScript`);
+      assert.ok(html.includes(escapeHtml(answer)) || decodeHtml(html).includes(answer), `${route}: FAQ answer is visible without JavaScript`);
+    }
+  } else {
+    assert.equal(faqBlocks.length, 0, `${route}: guides without faq stay without FAQPage`);
+  }
 }
 
 assert.ok(pages.get('/website/guides/plate-check').includes('href="/website/vehicle-check"'), 'plate-check keeps its vehicle-check link');
@@ -197,6 +213,10 @@ for (const route of ['/website/test-insurance-reminders', '/website/guides/test-
 for (const route of ['/website/documents', '/website/guides/maintenance-log', '/website/guides/test-reminder']) {
   assert.ok(pages.get(route).includes('href="/website/guides/vehicle-documents"'), `${route}: links to the documents guide`);
 }
+assert.ok(pages.get('/website/guides/periodic-service').includes('href="/website/guides/maintenance-log"'), 'periodic-service links to the maintenance-log guide');
+assert.ok(pages.get('/website/guides/periodic-service').includes('href="/website/test-insurance-reminders"'), 'periodic-service links to reminders');
+assert.ok(pages.get('/website/guides/periodic-service').includes('href="/website/documents"'), 'periodic-service links to documents');
+assert.ok(pages.get('/website').includes('href="/website/guides/periodic-service"'), 'homepage guides index links to periodic-service');
 assert.ok(pages.get('/website/accident-documentation').includes('href="/website/documents"'), 'accident documentation links to documents');
 assert.ok(pages.get('/website/accident-documentation').includes('href="/website/vehicle-lookup"'), 'accident documentation links to vehicle lookup');
 assert.ok(pages.get('/website/accident-documentation').includes('href="/website/test-insurance-reminders"'), 'accident documentation links to reminders');

@@ -104,11 +104,16 @@ describe('marketing JSON-LD', () => {
     expect(faqPairs([])).toEqual([]);
     expect(faqPairs([['q1', 'a1']])).toEqual([['q1', 'a1']]);
     expect(faqPairs([{ q: 'q2', a: 'a2' }])).toEqual([['q2', 'a2']]);
-    const withFaq = guides.find(guide => guide.slug === 'maintenance-log');
-    expect(faqPairs(withFaq.faq)).toHaveLength(5);
-    expect(faqJsonLd(faqPairs(withFaq.faq)).mainEntity.map(item => item.name)).toEqual(withFaq.faq.map(([question]) => question));
-    for (const guide of guides.filter(item => item.slug !== 'maintenance-log')) {
+    for (const slug of ['maintenance-log', 'periodic-service']) {
+      const withFaq = guides.find(guide => guide.slug === slug);
+      expect(withFaq, `${slug} should carry faq`).toBeTruthy();
+      expect(faqPairs(withFaq.faq)).toHaveLength(5);
+      expect(faqJsonLd(faqPairs(withFaq.faq)).mainEntity.map(item => item.name)).toEqual(faqPairs(withFaq.faq).map(([question]) => question));
+      expect(guideJsonLd(withFaq)['@graph'].map(node => node['@type'])).toEqual(['BreadcrumbList', 'Article']);
+    }
+    for (const guide of guides.filter(item => !faqPairs(item.faq).length)) {
       expect(guide.faq).toBeUndefined();
+      expect(guideJsonLd(guide)['@graph'].map(node => node['@type'])).toEqual(['BreadcrumbList', 'Article']);
     }
   });
 

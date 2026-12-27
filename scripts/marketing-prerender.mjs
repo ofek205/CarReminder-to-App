@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server.js';
-import { marketingRoutes, marketingMetadata } from '../src/lib/marketingContent.js';
+import { marketingRoutes, marketingMetadata, guides, productPages } from '../src/lib/marketingContent.js';
 import { SITE_GTAG_SNIPPET } from '../src/lib/siteGtagSnippet.js';
 
 const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
@@ -166,9 +166,15 @@ export function marketingPrerender() {
           await fs.writeFile(destination, html);
         }
         if (origin) {
-          const lastmodByRoute = { '/website/accident-documentation': '2026-12-27' };
+          const lastmodByRoute = {
+            '/website/accident-documentation': '2026-12-27',
+            ...Object.fromEntries([
+              ...guides.filter(item => item.lastmod).map(item => [`/website/guides/${item.slug}`, item.lastmod]),
+              ...productPages.filter(item => item.lastmod).map(item => [`/website/${item.slug}`, item.lastmod]),
+            ]),
+          };
           const urls = marketingRoutes.filter(route => route !== '/website/vehicle-check').map(route => {
-            const lastmod = lastmodByRoute[route] ? `<lastmod>${lastmodByRoute[route]}</lastmod>` : '';
+            const lastmod = lastmodByRoute[route] ? `<lastmod>${escape(lastmodByRoute[route])}</lastmod>` : '';
             return `<url><loc>${escape(origin + route)}</loc>${lastmod}</url>`;
           }).join('');
           await fs.writeFile(path.join(output, 'website/sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
