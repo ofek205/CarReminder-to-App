@@ -34,6 +34,20 @@ const GA4_SNIPPET = `<script>(function(){var started=false;function start(){if(s
 // gtag URL or each marketing page would show two of them. The config
 // call in GA4_SNIPPET stays exactly as it is.
 
+export async function writeMarketingDiscoveryFiles(output, origin, root) {
+  await fs.writeFile(path.join(output, 'robots.txt'), origin
+    ? `User-agent: *\nAllow: /\nContent-Signal: search=yes, ai-input=yes, ai-train=no\n\nSitemap: ${origin}/website/sitemap.xml\n`
+    : 'User-agent: *\nDisallow: /\n');
+  // llms.txt is production-only, same origin switch as robots.txt.
+  // It must not live in public/: that directory is copied into every
+  // preview build, and a crawlable agent brief on a Disallow host
+  // would advertise pages the rest of the SEO switch is hiding.
+  if (origin) {
+    const llms = await fs.readFile(path.resolve(root, 'scripts/llms.txt.source'));
+    await fs.writeFile(path.join(output, 'llms.txt'), llms);
+  }
+}
+
 function deferMarketingSpa(html) {
   const entry = html.match(/<script type="module"[^>]*src="(\/assets\/index-[^"]+\.js)"[^>]*><\/script>/);
   if (!entry) throw new Error('Marketing HTML is missing the SPA entry script');
@@ -167,9 +181,7 @@ export function marketingPrerender() {
         // the noindex so an externally linked URL drops out of the index.
         // Here there are no external links to protect against, so refusing
         // the crawl outright is both cheaper and stricter.
-        await fs.writeFile(path.join(output, 'robots.txt'), origin
-          ? `User-agent: *\nAllow: /\n\nSitemap: ${origin}/website/sitemap.xml\n`
-          : 'User-agent: *\nDisallow: /\n');
+        await writeMarketingDiscoveryFiles(output, origin, config.root);
         const vehicleCheckChunk = assets.find(name => /^VehicleCheck-.*\.js$/.test(name));
         if (vehicleCheckChunk) {
           const spaPath = path.join(output, 'index.html');
