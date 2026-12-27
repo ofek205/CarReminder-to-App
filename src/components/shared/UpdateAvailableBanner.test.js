@@ -28,18 +28,21 @@ const flat = (s) => s.replace(/\s+/g, '');
 const SNOOZE_KEY = 'update_banner_snoozed_until';
 const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
 
-function makeEl(attrs = {}, children = []) {
+function makeEl(attrs = {}, { closest = null } = {}) {
   const attributes = { ...attrs };
   return {
     nodeType: 1,
     attributes,
-    childNodes: children,
+    childNodes: [],
     style: {},
     getAttribute(key) {
       return Object.prototype.hasOwnProperty.call(attributes, key) ? attributes[key] : null;
     },
     setAttribute(key, value) {
       attributes[key] = String(value);
+    },
+    closest(sel) {
+      return closest ? closest(sel) : null;
     },
   };
 }
@@ -48,7 +51,9 @@ function makeDoc({ dialogs = [], pointerEvents = '' } = {}) {
   return {
     body: { style: { pointerEvents } },
     querySelectorAll(sel) {
-      if (sel === '[role="dialog"]') return dialogs;
+      if (sel === '[role="dialog"], [role="alertdialog"]' || sel === '[role="dialog"]') {
+        return dialogs;
+      }
       return [];
     },
   };
@@ -58,6 +63,27 @@ describe('update banner stacking helpers', () => {
   it('treats the guest welcome dialog as a blocking modal', () => {
     const guest = makeEl({ role: 'dialog', 'data-state': 'open' });
     expect(hasOpenAppModal(makeDoc({ dialogs: [guest] }))).toBe(true);
+  });
+
+  it('treats a modal Dialog with aria-modal=true as blocking', () => {
+    const modal = makeEl({ role: 'dialog', 'data-state': 'open', 'aria-modal': 'true' });
+    expect(hasOpenAppModal(makeDoc({ dialogs: [modal] }))).toBe(true);
+  });
+
+  it('treats an alertdialog as blocking', () => {
+    const alert = makeEl({ role: 'alertdialog', 'data-state': 'open' });
+    expect(hasOpenAppModal(makeDoc({ dialogs: [alert] }))).toBe(true);
+  });
+
+  it('does not treat a Radix PopoverContent as a blocking modal', () => {
+    const wrapper = makeEl({});
+    const popover = makeEl(
+      { role: 'dialog', 'data-state': 'open' },
+      {
+        closest: (sel) => (sel === '[data-radix-popper-content-wrapper]' ? wrapper : null),
+      },
+    );
+    expect(hasOpenAppModal(makeDoc({ dialogs: [popover] }))).toBe(false);
   });
 
   it('ignores the update banner itself so it does not defer forever', () => {
@@ -93,7 +119,9 @@ describe('update banner guest-mode contracts', () => {
   it('defers the banner while another app modal is open', () => {
     expect(banner).toContain('hasOpenAppModal');
     expect(banner).toContain('useDeferForOpenModal');
-    expect(banner).toContain('show&&!blockedByModal');
+    expect(banner).toContain('show&&!dismissed&&!isUpdateBannerSnoozed()');
+    expect(banner).toContain('eligible&&!blockedByModal');
+    expect(banner).toContain('setDismissed(true)');
   });
 
   it('opts back into pointer events and portals above the guest dialog', () => {
@@ -175,9 +203,51 @@ function installDom() {
   El.prototype.removeAttribute = function removeAttribute(key) {
     delete this.attributes[key];
   };
-  El.prototype.addEventListener = function addEventListener() {};
-  El.prototype.removeEventListener = function removeEventListener() {};
+  El.prototype.addEventListener = function addEventListener(type, handler) {
+    this._listeners = this._listeners || {};
+    (this._listeners[type] ||= []).push(handler);
+  };
+  El.prototype.removeEventListener = function removeEventListener(type, handler) {
+    const list = this._listeners?.[type];
+    if (!list) return;
+    this._listeners[type] = list.filter((fn) => fn !== handler);
+  };
+  El.prototype.dispatchEvent = function dispatchEvent(event) {
+    event.target = event.target || this;
+    let node = this;
+    while (node) {
+      event.currentTarget = node;
+      const list = node._listeners?.[event.type] || [];
+      for (const handler of list) handler.call(node, event);
+      if (event.cancelBubble) break;
+      node = node.parentNode;
+    }
+    return !event.defaultPrevented;
+  };
+  El.prototype.click = function click() {
+    this.dispatchEvent({
+      type: 'click',
+      bubbles: true,
+      cancelable: true,
+      defaultPrevented: false,
+      cancelBubble: false,
+      preventDefault() { this.defaultPrevented = true; },
+      stopPropagation() { this.cancelBubble = true; },
+      target: this,
+    });
+  };
   El.prototype.contains = function contains() { return false; };
+  El.prototype.closest = function closest(sel) {
+    let node = this;
+    while (node) {
+      if (sel === '[data-radix-popper-content-wrapper]'
+        && node.getAttribute?.('data-radix-popper-content-wrapper') != null) {
+        return node;
+      }
+      node = node.parentNode;
+    }
+    return null;
+  };
 
   function collect(node, out) {
     if (!node) return;
@@ -200,6 +270,12 @@ function installDom() {
     querySelectorAll(sel) {
       const all = [];
       collect(document.body, all);
+      if (sel === '[role="dialog"], [role="alertdialog"]') {
+        return all.filter((el) => {
+          const role = el.getAttribute?.('role');
+          return role === 'dialog' || role === 'alertdialog';
+        });
+      }
       if (sel === '[role="dialog"]') {
         return all.filter((el) => el.getAttribute?.('role') === 'dialog');
       }
@@ -217,6 +293,28 @@ function installDom() {
   document.defaultView = globalThis;
   globalThis.requestAnimationFrame = (cb) => setTimeout(() => cb(Date.now()), 0);
   globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+
+  const observers = new Set();
+  globalThis.MutationObserver = class FakeMutationObserver {
+    constructor(cb) { this.cb = cb; }
+    observe() { observers.add(this); }
+    disconnect() { observers.delete(this); }
+  };
+  const notify = () => {
+    for (const observer of observers) observer.cb([]);
+  };
+  const origAppend = document.body.appendChild.bind(document.body);
+  document.body.appendChild = (child) => {
+    const result = origAppend(child);
+    notify();
+    return result;
+  };
+  const origRemove = document.body.removeChild.bind(document.body);
+  document.body.removeChild = (child) => {
+    const result = origRemove(child);
+    notify();
+    return result;
+  };
 }
 
 vi.mock('@/hooks/useUpdateAvailable', async (importOriginal) => {
@@ -261,6 +359,23 @@ function treeHasBanner(node) {
     return true;
   }
   return (node.childNodes || []).some(treeHasBanner);
+}
+
+function nodeText(node) {
+  if (!node) return '';
+  if (node.nodeType === 3) return String(node.nodeValue || node.textContent || '');
+  if (node.childNodes?.length) return node.childNodes.map(nodeText).join('');
+  return String(node.textContent || '');
+}
+
+function findClickable(node, predicate) {
+  if (!node) return null;
+  if (node.nodeType === 1 && predicate(node)) return node;
+  for (const child of node.childNodes || []) {
+    const found = findClickable(child, predicate);
+    if (found) return found;
+  }
+  return null;
 }
 
 describe('UpdateAvailableBanner guest stacking mount', () => {
@@ -326,5 +441,52 @@ describe('UpdateAvailableBanner guest stacking mount', () => {
     expect(stored).toBeTruthy();
     expect(Date.parse(stored)).toBe(Date.now() + THREE_DAYS_MS);
     expect(href).toBe('/Dashboard');
+  });
+
+  async function dismissThenToggleModal(kind) {
+    const mounted = await mountBanner();
+    expect(treeHasBanner(document.body)).toBe(true);
+
+    const target = kind === 'later'
+      ? findClickable(document.body, (el) => nodeText(el).includes('אחר כך') && el.tagName === 'BUTTON')
+      : findClickable(document.body, (el) => el.getAttribute?.('aria-label') === 'סגור את חלון העדכון');
+    expect(target).toBeTruthy();
+
+    await act(async () => {
+      target.click();
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(treeHasBanner(document.body)).toBe(false);
+    expect(storage.getItem(SNOOZE_KEY)).toBeTruthy();
+    expect(href).toBe('/Dashboard');
+
+    const modal = document.createElement('div');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('data-state', 'open');
+    modal.setAttribute('aria-modal', 'true');
+    document.body.appendChild(modal);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    document.body.removeChild(modal);
+    await act(async () => {
+      await Promise.resolve();
+      vi.advanceTimersByTime(300);
+    });
+
+    expect(treeHasBanner(document.body)).toBe(false);
+    expect(href).toBe('/Dashboard');
+    await mounted.unmount();
+  }
+
+  it('does not re-show after Later when another modal opens and closes', async () => {
+    await dismissThenToggleModal('later');
+  });
+
+  it('does not re-show after X when another modal opens and closes', async () => {
+    await dismissThenToggleModal('close');
   });
 });

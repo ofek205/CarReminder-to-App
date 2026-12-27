@@ -115,6 +115,11 @@ function isSnoozed() {
   return until > Date.now();
 }
 
+/** True while the 3-day Later/update snooze is still in force. */
+export function isUpdateBannerSnoozed() {
+  return isSnoozed();
+}
+
 function readCache() {
   try {
     const raw = localStorage.getItem(CACHE_KEY);

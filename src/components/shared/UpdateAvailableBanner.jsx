@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Sparkles, X } from 'lucide-react';
-import useUpdateAvailable, { snoozeUpdateBanner } from '@/hooks/useUpdateAvailable';
+import useUpdateAvailable, { isUpdateBannerSnoozed, snoozeUpdateBanner } from '@/hooks/useUpdateAvailable';
 import ReleaseHighlightList from '@/components/shared/ReleaseHighlightList';
 import {
   UPDATE_AVAILABLE_COPY,
@@ -20,14 +20,30 @@ export const UPDATE_BANNER_ROOT_ATTR = 'data-update-available-banner';
  * above that dialog (z-10000 vs z-50) without opting back into pointer
  * events, so taps fell through to the guest welcome controls underneath.
  */
+const OPEN_MODAL_SELECTOR = '[role="dialog"], [role="alertdialog"]';
+const POPPER_WRAPPER_SELECTOR = '[data-radix-popper-content-wrapper]';
+
 export function hasOpenAppModal(doc = typeof document !== 'undefined' ? document : null) {
   if (!doc?.querySelectorAll) return false;
-  const dialogs = doc.querySelectorAll('[role="dialog"]');
+  const dialogs = doc.querySelectorAll(OPEN_MODAL_SELECTOR);
   for (const el of dialogs) {
     if (el.getAttribute?.(UPDATE_BANNER_ROOT_ATTR) === 'true') continue;
     if (el.getAttribute?.('data-state') === 'closed') continue;
     if (el.getAttribute?.('aria-hidden') === 'true') continue;
-    return true;
+    // Radix PopoverContent also uses role="dialog", but it is not modal:
+    // DateInput calendars live inside the popper wrapper and must not
+    // hide or re-trigger the update banner.
+    if (el.closest?.(POPPER_WRAPPER_SELECTOR)) continue;
+    const role = el.getAttribute?.('role');
+    if (role === 'alertdialog') return true;
+    if (role === 'dialog') {
+      // GuestWelcomePopup / dialog.jsx render Radix Dialog Content with
+      // role="dialog" and data-state="open". This Radix version does not
+      // set aria-modal="true", so requiring that attribute would miss the
+      // guest welcome. Non-modal dialogs can still opt out explicitly.
+      if (el.getAttribute?.('aria-modal') === 'false') continue;
+      return true;
+    }
   }
   return false;
 }
@@ -305,13 +321,15 @@ export function UpdateAvailableDialog({
 
 export default function UpdateAvailableBanner() {
   const { show, currentVersion, latestVersion, storeUrl, platform } = useUpdateAvailable();
-  const blockedByModal = useDeferForOpenModal(show);
+  const [dismissed, setDismissed] = useState(false);
+  const eligible = Boolean(show && !dismissed && !isUpdateBannerSnoozed());
+  const blockedByModal = useDeferForOpenModal(eligible);
 
   const [visible, setVisible] = useState(false);
   const [animIn, setAnimIn] = useState(false);
 
   useEffect(() => {
-    if (show && !blockedByModal) {
+    if (eligible && !blockedByModal) {
       setVisible(true);
       requestAnimationFrame(() => requestAnimationFrame(() => setAnimIn(true)));
     } else {
@@ -319,7 +337,7 @@ export default function UpdateAvailableBanner() {
       const t = setTimeout(() => setVisible(false), 250);
       return () => clearTimeout(t);
     }
-  }, [show, blockedByModal]);
+  }, [eligible, blockedByModal]);
 
   useEffect(() => () => {
     restoreBodyPointerEventsIfStuck();
@@ -336,11 +354,13 @@ export default function UpdateAvailableBanner() {
   };
 
   const handleSnooze = () => {
+    setDismissed(true);
     snoozeUpdateBanner();
     closeWithAnimation();
   };
 
   const handleUpdate = () => {
+    setDismissed(true);
     snoozeUpdateBanner();
     try {
       window.open(storeUrl, '_blank', 'noopener,noreferrer');
