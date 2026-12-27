@@ -10,6 +10,8 @@ import { Calendar, Shield, Download, ChevronDown, ChevronUp, CheckCircle2, XCirc
 import { Input } from '@/components/ui/input';
 import { DateInput } from '@/components/ui/date-input';
 import { dal } from '@/lib/dal';
+import { normalizeIsoDate } from '@/lib/isoDate';
+import { renewalExpiryOrError, renewalVehiclePatch, refreshVehicleQueriesAfterRenewal } from '@/lib/licenseRenewal';
 import { maybeRequestStoreReview } from '@/lib/storeReview';
 import { Link } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
@@ -92,7 +94,7 @@ function RenewalDialog({ open, onClose, dateField, vehicle, vesselMode, T }) {
     mode: 'doc',
   });
 
-  const currentDate = vehicle[dateField];
+  const currentDate = normalizeIsoDate(vehicle[dateField]) || vehicle[dateField];
   const isTest = dateField === 'test_due_date';
   const docLabel = isTest
     ? (vesselMode ? 'כושר שייט' : 'רישיון רכב')
@@ -252,8 +254,9 @@ function RenewalDialog({ open, onClose, dateField, vehicle, vesselMode, T }) {
   // file is attached (a pure date update is fully valid).
   const handleSave = async () => {
     const fromAi = step === 'confirm';
-    const expiry = fromAi ? aiResult?.expiry_date : manualForm.expiry_date;
-    if (!expiry) { setError('חסר תאריך תוקף'); return; }
+    const parsed = renewalExpiryOrError(fromAi ? aiResult?.expiry_date : manualForm.expiry_date);
+    if (!parsed.ok) { setError(parsed.error); return; }
+    const expiry = parsed.expiry;
     const title        = (fromAi ? aiResult?.title : manualForm.title) || docLabel;
     const issue        = fromAi ? aiResult?.issue_date : manualForm.issue_date;
     const documentType = fromAi ? aiResult?.document_type : docLabel;
@@ -342,15 +345,17 @@ function RenewalDialog({ open, onClose, dateField, vehicle, vesselMode, T }) {
         }
       }
 
-      // 2. Update vehicle date — always.
-      const update = { [dateField]: expiry };
+      // 2. Update vehicle date — always. Write a plain YYYY-MM-DD so the
+      // next read is a calendar day the native iOS picker can display.
+      const update = renewalVehiclePatch(dateField, expiry);
+      if (!update) { setError('חסר תאריך תוקף'); return; }
       if (isGuest) {
         updateGuestVehicle(vehicle.id, update);
       } else {
         await dal.run('vehicle.update', { ...update, id: vehicle.id });
-        await queryClient.invalidateQueries({ queryKey: ['vehicle'] });
-        await queryClient.invalidateQueries({ queryKey: ['vehicles'] });
-        await queryClient.refetchQueries({ queryKey: ['vehicle', vehicle.id] });
+        // Do not await refetchQueries here. A stalled vehicle query used
+        // to pin this dialog on "שומר…" after the date was already saved.
+        await refreshVehicleQueriesAfterRenewal(queryClient);
       }
       // Everything that could fail has finished. NOW the success card is
       // true, which is why setStep moved down here from the top of the
@@ -375,7 +380,18 @@ function RenewalDialog({ open, onClose, dateField, vehicle, vesselMode, T }) {
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) { onClose(); reset(); } }}>
-      <DialogContent className="max-w-sm mx-4" dir="rtl">
+      <DialogContent
+        className="max-w-sm mx-4"
+        dir="rtl"
+        onPointerDownOutside={(e) => {
+          const t = e.target;
+          if (t instanceof Element && t.closest('[data-radix-popper-content-wrapper]')) e.preventDefault();
+        }}
+        onFocusOutside={(e) => {
+          const t = e.target;
+          if (t instanceof Element && t.closest('[data-radix-popper-content-wrapper]')) e.preventDefault();
+        }}
+      >
         <DialogHeader>
           <DialogTitle className="text-base font-bold">{step === 'done' ? '✅ עודכן!' : `חידוש ${docLabel}`}</DialogTitle>
         </DialogHeader>
@@ -482,6 +498,7 @@ function RenewalDialog({ open, onClose, dateField, vehicle, vesselMode, T }) {
                 תוקף חדש <span className="text-red-500">*</span>
               </label>
               <DateInput
+                allowTyping
                 value={manualForm.expiry_date}
                 onChange={e => setManualForm(f => ({ ...f, expiry_date: e.target.value }))}
                 className="text-base font-bold" />
@@ -565,7 +582,7 @@ function RenewalDialog({ open, onClose, dateField, vehicle, vesselMode, T }) {
               )}
               <div className="flex justify-between text-xs">
                 <span style={{ color: T.muted }}>תוקף</span>
-                <DateInput className="w-44"
+                <DateInput className="w-44" allowTyping
                   value={aiResult.expiry_date}
                   onChange={e => setAiResult(r => ({ ...r, expiry_date: e.target.value }))} />
               </div>
