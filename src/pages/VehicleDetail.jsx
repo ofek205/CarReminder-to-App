@@ -216,7 +216,7 @@ function GuestVehicleDetail({ vehicle, vehicleId }) {
   const inspectionDays = daysUntil(vehicle.inspection_report_expiry_date);
   const needsAction = (testDays !== null && testDays <= 60) || (insDays !== null && insDays <= 60);
   const statusBadge = needsAction
-    ? { label: 'תחזוקה נדרשת', bg: T.yellow, color: T.primary }
+    ? { label: 'תחזוקה נדרשת', bg: T.yellow, color: C.primaryDark }
     : { label: 'תקין', bg: C.successBg, color: '#2E7D32' };
 
   function daysLabel(d) {
@@ -873,7 +873,7 @@ function AuthVehicleDetail({ vehicleId, navigate, queryClient }) {
                   type="button"
                   onClick={() => setShareDialogOpen(true)}
                   className="h-8 px-2.5 rounded-xl flex items-center gap-1.5 transition-all active:scale-95"
-                  style={{ background: C.warnIcon, color: '#fff', boxShadow: '0 2px 6px rgba(245,158,11,0.35)' }}
+                  style={{ background: C.warnIcon, color: C.text, boxShadow: '0 2px 6px rgba(245,158,11,0.35)' }}
                   aria-label="שתף את הרכב"
                   title="שיתוף הרכב">
                   <Share2 className="w-3.5 h-3.5" />
@@ -969,7 +969,7 @@ function AuthVehicleDetail({ vehicleId, navigate, queryClient }) {
         {canEdit(role) && !driverReadOnly && (
           <Link to={createPageUrl(`EditVehicle?id=${vehicleId}`)}>
             <button className="py-3 px-4 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
-              style={{ background: T.yellow, color: T.primary, boxShadow: `0 4px 12px ${T.yellow}40` }}>
+              style={{ background: T.yellow, color: C.primaryDark, boxShadow: `0 4px 12px ${T.yellow}40` }}>
               עריכה
               <Edit className="h-4 w-4" />
             </button>

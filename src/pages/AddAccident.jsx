@@ -1021,7 +1021,7 @@ export default function AddAccident() {
           <div className="space-y-2">
             <button type="submit" disabled={saving}
               className="w-full py-3.5 rounded-2xl font-bold text-base flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
-              style={{ background: C.yellow, color: C.greenDark, boxShadow: `0 4px 16px ${C.yellow}50` }}>
+              style={{ background: C.yellow, color: C.primaryDark, boxShadow: `0 4px 16px ${C.yellow}50` }}>
               {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
               {isEdit ? 'עדכן תאונה' : 'שמור תאונה'}
             </button>
@@ -1109,7 +1109,7 @@ export default function AddAccident() {
             <button
               onClick={() => { window.location.href = '/Auth'; }}
               className="w-full h-12 rounded-2xl font-bold text-sm transition-all active:scale-[0.98]"
-              style={{ background: C.yellow, color: C.primary }}
+              style={{ background: C.yellow, color: C.primaryDark }}
             >
               הירשם בחינם
             </button>

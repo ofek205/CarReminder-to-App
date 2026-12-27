@@ -114,17 +114,17 @@ function StatusSummaryBar({ counts, activeFilter, onFilter }) {
         return (
           <button key={item.key || 'all'} type="button"
             onClick={() => onFilter(active ? undefined : item.key)}
-            className="rounded-2xl py-2.5 px-2 flex flex-col items-center gap-1 transition-all active:scale-[0.97]"
+            className="rounded-2xl py-2.5 px-2 min-h-[44px] flex flex-col items-center gap-1 transition-all active:scale-[0.97]"
             style={{
               background: active ? item.color : item.bg,
               border: `1.5px solid ${active ? item.color : 'transparent'}`,
               boxShadow: active ? `0 4px 12px ${item.color}30` : 'none',
             }}>
             <div className="flex items-center gap-1">
-              <span className="font-bold text-xl" style={{ color: active ? '#fff' : item.color }}>{item.count}</span>
-              <item.icon className="w-4 h-4" style={{ color: active ? '#fff' : item.color }} />
+              <span className="font-bold text-xl" style={{ color: active ? C.card : item.color }}>{item.count}</span>
+              <item.icon className="w-4 h-4" style={{ color: active ? C.card : item.color }} />
             </div>
-            <span className="text-[10px] font-bold" style={{ color: active ? '#fff' : item.color }}>{item.label}</span>
+            <span className="text-[10px] font-bold" style={{ color: active ? C.card : item.color }}>{item.label}</span>
           </button>
         );
       })}
@@ -145,10 +145,10 @@ function CategoryTabs({ activeTab, onTab, categoryCounts }) {
         return (
           <button key={tab.key} type="button"
             onClick={() => onTab(active && tab.key !== 'all' ? 'all' : tab.key)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold whitespace-nowrap shrink-0 transition-all active:scale-[0.97]"
+            className="flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-xl text-sm font-bold whitespace-nowrap shrink-0 transition-all active:scale-[0.97]"
             style={{
               background: active ? tab.color : C.light,
-              color: active ? '#fff' : C.muted,
+              color: active ? C.card : C.muted,
               boxShadow: active ? `0 3px 10px ${tab.color}30` : 'none',
             }}>
             {Icon && <Icon className="w-3.5 h-3.5" />}
@@ -174,9 +174,9 @@ function SearchFilterRow({ searchQuery, onSearch, sortBy, onSort, isVessel, them
           value={searchQuery}
           onChange={e => onSearch(e.target.value)}
           placeholder={isVessel ? 'חפש כלי שייט...' : 'חפש רכב...'}
-          className="w-full h-10 pr-9 pl-3 rounded-xl border text-sm font-medium outline-none transition-all focus:ring-2"
+          className="w-full h-11 pr-9 pl-11 rounded-xl border text-sm font-medium outline-none transition-all focus:ring-2"
           style={{
-            background: '#fff',
+            background: T.card,
             borderColor: T.border,
             color: T.text,
             '--tw-ring-color': T.primary,
@@ -185,7 +185,8 @@ function SearchFilterRow({ searchQuery, onSearch, sortBy, onSort, isVessel, them
         />
         {searchQuery && (
           <button onClick={() => onSearch('')}
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center hover:bg-gray-100">
+            aria-label="נקה חיפוש"
+            className="absolute left-1 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full flex items-center justify-center hover:bg-gray-100">
             <X className="w-3 h-3" style={{ color: T.muted }} />
           </button>
         )}
@@ -193,7 +194,7 @@ function SearchFilterRow({ searchQuery, onSearch, sortBy, onSort, isVessel, them
 
       {/* Sort */}
       <Select value={sortBy} onValueChange={onSort}>
-        <SelectTrigger className="w-[110px] h-10 rounded-xl text-xs font-bold shrink-0"
+        <SelectTrigger className="w-[110px] h-11 rounded-xl text-xs font-bold shrink-0"
           style={{ borderColor: T.border, color: T.text }}>
           <ArrowUpDown className="w-3.5 h-3.5 shrink-0" style={{ color: T.muted }} />
           <SelectValue />
@@ -241,7 +242,7 @@ function PremiumEmptyState({ hasFilters, onClearFilters, theme, isVessel }) {
             <p className="text-sm mb-5 max-w-xs mx-auto" style={{ color: T.muted }}>נסה לשנות את החיפוש או הסינון</p>
             <button onClick={onClearFilters}
               className="px-6 py-2.5 rounded-2xl font-bold text-sm transition-all active:scale-[0.98]"
-              style={{ background: T.primary, color: '#fff' }}>
+              style={{ background: T.primary, color: C.card }}>
               נקה סינון
             </button>
           </>
@@ -251,7 +252,7 @@ function PremiumEmptyState({ hasFilters, onClearFilters, theme, isVessel }) {
             <p className="text-sm mb-5 max-w-xs mx-auto" style={{ color: T.muted }}>{isVessel ? 'הוסף את כלי השייט הראשון שלך' : 'הוסף את הרכב הראשון שלך וקבל תזכורות לטסט, ביטוח וטיפולים'}</p>
             <Link to={createPageUrl('AddVehicle')}>
               <button className="px-8 py-3 rounded-2xl font-bold text-sm transition-all active:scale-[0.98]"
-                style={{ background: T.yellow, color: T.primary }}>
+                style={{ background: T.yellow, color: C.primaryDark }}>
                 {isVessel ? 'הוסף כלי שייט' : 'הוסף רכב'}
                 <Plus className="w-4 h-4 inline mr-1.5" />
               </button>
@@ -431,8 +432,8 @@ function VehiclesContent({ vehicles, isLoading }) {
         gradient={T.grad}
         actions={
           <Link to={createPageUrl('AddVehicle')}>
-            <button className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-sm transition-all active:scale-[0.98]"
-              style={{ background: isVesselPage ? '#fff' : C.yellow, color: isVesselPage ? T.primary : C.greenDark, boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}>
+            <button className="flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-2xl font-bold text-sm transition-all active:scale-[0.98]"
+              style={{ background: isVesselPage ? C.card : C.yellow, color: isVesselPage ? T.primary : C.primaryDark, boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}>
               {isVesselPage ? 'כלי שייט חדש' : 'רכב חדש'}
               <Plus className="h-4 w-4" />
             </button>
@@ -469,7 +470,7 @@ function VehiclesContent({ vehicles, isLoading }) {
                 <button
                   type="button"
                   onClick={() => setStatusFilter(f => f === 'overdue' ? null : 'overdue')}
-                  className="text-xs font-bold flex items-center gap-1 rounded-full px-2.5 py-1 transition-colors"
+                  className="text-xs font-bold flex items-center gap-1 rounded-full px-2.5 min-h-[44px] transition-colors"
                   style={{
                     color: C.error,
                     background: statusFilter === 'overdue' ? C.errorBg : 'transparent',
@@ -482,7 +483,7 @@ function VehiclesContent({ vehicles, isLoading }) {
                 <button
                   type="button"
                   onClick={() => setStatusFilter(f => f === 'soon' ? null : 'soon')}
-                  className="text-xs font-bold flex items-center gap-1 rounded-full px-2.5 py-1 transition-colors"
+                  className="text-xs font-bold flex items-center gap-1 rounded-full px-2.5 min-h-[44px] transition-colors"
                   style={{
                     color: C.warn,
                     background: statusFilter === 'soon' ? C.warnBg : 'transparent',
@@ -495,7 +496,8 @@ function VehiclesContent({ vehicles, isLoading }) {
                 <button
                   type="button"
                   onClick={() => setStatusFilter(null)}
-                  className="text-[11px] text-gray-500 underline mr-auto">
+                  className="text-[11px] underline mr-auto min-h-[44px]"
+                  style={{ color: C.muted }}>
                   נקה סינון
                 </button>
               )}
@@ -524,7 +526,7 @@ function VehiclesContent({ vehicles, isLoading }) {
                 מציג {filteredVehicles.length} מתוך {filteredByPage.length}
               </p>
               <button onClick={clearAllFilters}
-                className="text-xs font-bold flex items-center gap-1 px-2 py-1 rounded-lg transition-all hover:bg-gray-100"
+                className="text-xs font-bold flex items-center gap-1 px-2 min-h-[44px] rounded-lg transition-all hover:bg-gray-100"
                 style={{ color: C.error }}>
                 <X className="w-3 h-3" />
                 נקה הכל
@@ -677,10 +679,11 @@ export default function Vehicles() {
   if (isError) {
     return (
       <div dir="rtl" className="max-w-3xl mx-auto py-12 px-4 text-center">
-        <p className="text-sm text-gray-600 mb-3">לא הצלחנו לטעון את הרכבים. בדקי את החיבור ונסי שוב.</p>
+        <p className="text-sm mb-3" style={{ color: C.muted }}>לא הצלחנו לטעון את הרכבים. בדקי את החיבור ונסי שוב.</p>
         <button
           onClick={() => refetch()}
-          className="text-sm font-bold text-[#2D5233] underline underline-offset-2"
+          className="text-sm font-bold underline underline-offset-2 min-h-[44px]"
+          style={{ color: C.primary }}
         >
           נסה שוב
         </button>
