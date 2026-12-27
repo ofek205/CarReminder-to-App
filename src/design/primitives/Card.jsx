@@ -4,8 +4,8 @@ import React from 'react';
  * <Card> — flat surface with border, used for nearly every container.
  *
  * Variants:
- *   default   — white surface, subtle border, no shadow (the default!)
- *   elevated  — white surface, soft shadow (use sparingly)
+ *   default   — white surface, subtle border, subtle card shadow
+ *   elevated  — white surface, same subtle card shadow (use sparingly)
  *   subtle    — gray-50 surface, useful inside another card
  *   brand     — branded green-tinted surface for promotional containers
  *   outline   — transparent background, just a border
