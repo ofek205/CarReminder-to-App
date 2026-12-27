@@ -91,6 +91,9 @@ export function marketingPrerender() {
         for (const route of marketingRoutes) {
           const meta = marketingMetadata(route);
           // Never render a lookup or cached report at build time.
+          // Guide pages SSR through Marketing.jsx, including an optional
+          // visible FAQ block and FAQPage JSON-LD when the guide has `faq`.
+          // Guides without `faq` stay unchanged: no extra section, no FAQPage.
           const markup = route === '/website/vehicle-check'
             ? '<main dir="rtl"><h1>בדיקת רכב לפי מספר רישוי</h1><p>הקלידו מספר רישוי באתר כדי לראות את הנתונים הזמינים ולהוריד מסמך.</p><a href="/website#check">לטופס בדיקת הרכב</a></main>'
             : renderToString(React.createElement(StaticRouter, { location: route }, React.createElement(Marketing)));

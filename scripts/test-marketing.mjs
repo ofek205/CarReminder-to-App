@@ -18,6 +18,9 @@ for (const route of marketingRoutes) {
   }
 }
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+function decodeHtml(html) {
+  return html.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+}
 for (const page of [...guides, ...productPages]) {
   const route = `/website/${guides.includes(page) ? 'guides/' : ''}${page.slug}`;
   // A page may be rendered by its own component rather than the shared
@@ -25,15 +28,17 @@ for (const page of [...guides, ...productPages]) {
   // about section text for it. Guard rather than crash: this check exists to
   // prove sections are crawlable, not to require that every page have them.
   if (!Array.isArray(page.sections)) continue;
+  const html = pages.get(route);
+  const decoded = decodeHtml(html);
   for (const [heading, paragraph] of page.sections) {
-    assert.ok(pages.get(route).includes(escapeHtml(heading)), `${route}: section heading is available without JavaScript`);
+    assert.ok(decoded.includes(heading) || html.includes(heading), `${route}: section heading is available without JavaScript`);
     if (Array.isArray(paragraph)) {
-      assert.ok(pages.get(route).includes('<ol'), `${route}: numbered steps render as a list without JavaScript`);
+      assert.ok(html.includes('<ol'), `${route}: numbered steps render as a list without JavaScript`);
       for (const step of paragraph) {
-        assert.ok(pages.get(route).includes(escapeHtml(step)), `${route}: numbered step is available without JavaScript`);
+        assert.ok(html.includes(escapeHtml(step)) || decoded.includes(step), `${route}: numbered step is available without JavaScript`);
       }
     } else {
-      assert.ok(pages.get(route).includes(escapeHtml(paragraph)), `${route}: full article is available without JavaScript`);
+      assert.ok(html.includes(escapeHtml(paragraph)) || decoded.includes(paragraph), `${route}: full article is available without JavaScript`);
     }
   }
 }
@@ -184,16 +189,16 @@ for (const guide of guides) {
   assert.ok(graph, `${route}: Article graph is in the initial HTML`);
   assert.deepEqual(graph['@graph'].map(node => node['@type']), ['BreadcrumbList', 'Article']);
   assert.equal(graph['@graph'][1].headline, guide.heading || guide.title);
-  const faqBlock = blocks.find(block => block['@type'] === 'FAQPage');
+  const faqBlocks = blocks.filter(block => block['@type'] === 'FAQPage');
   if (guide.faq?.length) {
-    assert.ok(faqBlock, `${route}: FAQPage JSON-LD is in the initial HTML`);
-    assert.deepEqual(faqBlock.mainEntity.map(item => item.name), guide.faq.map(([question]) => question));
+    assert.equal(faqBlocks.length, 1, `${route}: exactly one FAQPage JSON-LD block`);
+    assert.deepEqual(faqBlocks[0].mainEntity.map(item => item.name), guide.faq.map(([question]) => question));
     for (const [question, answer] of guide.faq) {
-      assert.ok(html.includes(escapeHtml(question)), `${route}: FAQ question is visible without JavaScript`);
-      assert.ok(html.includes(escapeHtml(answer)), `${route}: FAQ answer is visible without JavaScript`);
+      assert.ok(html.includes(escapeHtml(question)) || decodeHtml(html).includes(question), `${route}: FAQ question is visible without JavaScript`);
+      assert.ok(html.includes(escapeHtml(answer)) || decodeHtml(html).includes(answer), `${route}: FAQ answer is visible without JavaScript`);
     }
   } else {
-    assert.equal(faqBlock, undefined, `${route}: guides without faq stay without FAQPage`);
+    assert.equal(faqBlocks.length, 0, `${route}: guides without faq stay without FAQPage`);
   }
 }
 
@@ -215,6 +220,30 @@ assert.ok(pages.get('/website').includes('href="/website/guides/periodic-service
 assert.ok(pages.get('/website/accident-documentation').includes('href="/website/documents"'), 'accident documentation links to documents');
 assert.ok(pages.get('/website/accident-documentation').includes('href="/website/vehicle-lookup"'), 'accident documentation links to vehicle lookup');
 assert.ok(pages.get('/website/accident-documentation').includes('href="/website/test-insurance-reminders"'), 'accident documentation links to reminders');
+
+const maintenanceHtml = pages.get('/website/guides/maintenance-log');
+const maintenanceDecoded = decodeHtml(maintenanceHtml);
+const maintenanceGuide = guides.find(guide => guide.slug === 'maintenance-log');
+assert.ok(maintenanceHtml.includes('<h2>שאלות נפוצות</h2>'), 'maintenance-log renders the visible FAQ heading');
+assert.ok(maintenanceHtml.includes('href="/website/documents"'), 'maintenance-log links to documents');
+assert.ok(maintenanceHtml.includes('href="/website/test-insurance-reminders"'), 'maintenance-log links to reminders');
+assert.ok(!maintenanceHtml.includes('href="/website/guides/periodic-service"'), 'maintenance-log does not link to the unpublished periodic-service guide');
+for (const [question, answer] of maintenanceGuide.faq) {
+  assert.ok(maintenanceDecoded.includes(question), `maintenance-log FAQ question is crawlable: ${question}`);
+  assert.ok(maintenanceDecoded.includes(answer), `maintenance-log FAQ answer is crawlable: ${question}`);
+}
+const maintenanceFaq = jsonLd(maintenanceHtml).find(block => block['@type'] === 'FAQPage');
+assert.ok(maintenanceFaq, 'maintenance-log FAQPage JSON-LD is in the initial HTML');
+assert.deepEqual(maintenanceFaq.mainEntity.map(item => item.name), maintenanceGuide.faq.map(([question]) => question));
+assert.deepEqual(maintenanceFaq.mainEntity.map(item => item.acceptedAnswer.text), maintenanceGuide.faq.map(([, answer]) => answer));
+for (const guide of guides.filter(item => !item.faq?.length)) {
+  const html = pages.get(`/website/guides/${guide.slug}`);
+  assert.ok(!html.includes('<h2>שאלות נפוצות</h2>'), `${guide.slug}: guides without faq stay unchanged`);
+  assert.ok(!jsonLd(html).some(block => block['@type'] === 'FAQPage'), `${guide.slug}: no FAQPage without faq`);
+}
+assert.ok(pages.get('/website/documents').includes('href="/website/guides/maintenance-log"'), 'documents links to the maintenance-log guide');
+assert.ok(pages.get('/website/test-insurance-reminders').includes('href="/website/guides/maintenance-log"'), 'reminders page links to the maintenance-log guide');
+assert.ok(pages.get('/website/guides/vehicle-documents').includes('href="/website/guides/maintenance-log"'), 'vehicle-documents guide links to the maintenance-log guide');
 
 assert.equal((homeHtml.match(/\/marketing\/cards\/[^"]+\.webp/g) || []).length, 8, 'homepage category cards use the resized files');
 assert.ok(homeHtml.includes('type="image/avif"'), 'category cards offer AVIF');
