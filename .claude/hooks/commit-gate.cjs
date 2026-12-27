@@ -62,19 +62,20 @@ const TOKEN_TTL_MS = 10 * 60 * 1000; // 10 minutes, single use
  * So the path now carries the session identity, and a token issued in one
  * session is invisible to every other.
  *
- * WHY process.env AND NOT payload.session_id
- * ------------------------------------------
+ * WHY CLAUDE STILL USES process.env AND NOT payload.session_id
+ * -----------------------------------------------------------
  * The PreToolUse payload does carry `session_id` — that is the documented
  * field, and it was measured here rather than assumed:
  *
  *   {"session_id":"4d1595ef-…","transcript_path":"…","cwd":"…",
  *    "hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{…}}
  *
- * It is still the wrong choice, because the gate is only half of this. The
- * other half is approve.cjs, which Claude runs as an ordinary Bash command and
- * which therefore never sees that payload. Both halves must derive the SAME
- * key or the token can never be spent, and the only channel both can read is
- * the process environment, where Claude Code exports:
+ * For Claude Code it is still the wrong primary choice, because the gate is
+ * only half of this. The other half is approve.cjs, which runs as an ordinary
+ * shell command and therefore never sees that payload. Both halves must
+ * derive the SAME key or the token can never be spent, and the channel both
+ * can read in a Claude session is the process environment, where Claude Code
+ * exports:
  *
  *   CLAUDE_CODE_SESSION_ID=4d1595ef-8305-4860-ae1d-f98c2c67828c
  *
@@ -97,6 +98,38 @@ const TOKEN_TTL_MS = 10 * 60 * 1000; // 10 minutes, single use
  * could drop it. That failure is safe and loud in both directions: the gate
  * blocks every gated command, and approve.cjs refuses to write a token at all.
  * Nobody gets a silent allow, and the fix is one line here.
+ *
+ * CURSOR SESSIONS — ENV ON APPROVE, PAYLOAD ON THE HOOK
+ * ----------------------------------------------------
+ * Cursor cloud agents do not export CLAUDE_CODE_SESSION_ID. They also do not
+ * export CURSOR_CONVERSATION_ID into the PreToolUse hook process: measured
+ * here, the hook env has CURSOR_PROJECT_DIR and CLAUDE_PROJECT_DIR and
+ * neither session variable. The Shell tool DOES export
+ * CURSOR_CONVERSATION_ID, and the hook payload's `session_id` was measured
+ * equal to that same value in this session.
+ *
+ * So when CLAUDE_CODE_SESSION_ID is ABSENT:
+ *   - approve.cjs reads CURSOR_CONVERSATION_ID from the Shell environment
+ *   - the gate reads CURSOR_CONVERSATION_ID if the hook env has it, otherwise
+ *     payload.session_id from the PreToolUse stdin JSON
+ * Same charset check, same trim, same hashed token path. The token is
+ * spendable only when the id approve.cjs saw matches the id the hook resolved.
+ *
+ * CLAUDE_CODE_SESSION_ID stays authoritative whenever it is present. A
+ * malformed Claude value is rejected and does NOT fall through to a Cursor
+ * source: falling through would hide a broken Claude Code export behind a
+ * different key, and a token written under that other key would be spendable
+ * by a session the Claude id was supposed to isolate.
+ *
+ * payload.conversation_id is not a source. session_id is the field Cursor
+ * actually puts on the PreToolUse payload, and adding a second payload field
+ * would create another way for the two halves to disagree.
+ *
+ * The risk, stated plainly: payload.session_id and CURSOR_CONVERSATION_ID are
+ * undocumented Cursor fields. If Cursor ever changes or splits them, the two
+ * halves stop agreeing, commits fail closed and block again, and nobody gets
+ * a silent allow. Any process that can set env vars or craft a hook payload
+ * can choose the id, which is the same trust level as CLAUDE_CODE_SESSION_ID.
  *
  * WHAT THIS STILL DOES NOT FIX
  * ----------------------------
@@ -124,10 +157,17 @@ const SESSION_ID_RE = /^[A-Za-z0-9._-]{8,200}$/;
  *
  * `env` is injectable so the tests can exercise the missing and malformed
  * cases without mutating the real process environment.
+ *
+ * Source order is load-bearing. CLAUDE_CODE_SESSION_ID, when present, is the
+ * only candidate — including when it is malformed. When it is absent, a valid
+ * CURSOR_CONVERSATION_ID wins; otherwise the gate may use payload.session_id.
+ * approve.cjs never passes a payload, so it stops at the Cursor env var.
+ *
+ * `payload` is optional so approve.cjs and the unit tests can call this with
+ * env alone.
  */
-function readSessionId(env, key) {
-  const raw = env[key];
-  if (typeof raw !== 'string') return undefined;
+function normalizeSessionId(raw) {
+  if (typeof raw !== 'string') return null;
   const id = raw.trim();
   if (!SESSION_ID_RE.test(id)) return null;
   return id;
@@ -135,20 +175,15 @@ function readSessionId(env, key) {
 
 function resolveSessionId(env, payload) {
   const source = env || process.env;
-  // Claude Code exports CLAUDE_CODE_SESSION_ID. Cursor Cloud Agents export
-  // CURSOR_CONVERSATION_ID to the Shell tool, but the PreToolUse hook process
-  // is sanitized and does not inherit that variable. The hook payload still
-  // carries session_id / conversation_id, and those match the Shell value.
-  // Prefer env ids when present so a malformed env id still fails closed.
-  const claudeId = readSessionId(source, 'CLAUDE_CODE_SESSION_ID');
-  if (claudeId !== undefined) return claudeId;
-  const cursorId = readSessionId(source, 'CURSOR_CONVERSATION_ID');
-  if (cursorId !== undefined) return cursorId;
+  // Present means the key is set, even to a malformed value. Falling through
+  // would hide a broken Claude export behind a Cursor id.
+  if (source.CLAUDE_CODE_SESSION_ID !== undefined) {
+    return normalizeSessionId(source.CLAUDE_CODE_SESSION_ID);
+  }
+  const fromCursorEnv = normalizeSessionId(source.CURSOR_CONVERSATION_ID);
+  if (fromCursorEnv !== null) return fromCursorEnv;
   if (payload && typeof payload === 'object') {
-    const payloadSession = readSessionId(payload, 'session_id');
-    if (payloadSession !== undefined) return payloadSession;
-    const payloadConversation = readSessionId(payload, 'conversation_id');
-    if (payloadConversation !== undefined) return payloadConversation;
+    return normalizeSessionId(payload.session_id);
   }
   return null;
 }
@@ -299,17 +334,23 @@ function main() {
   // any earlier would mean a missing env var blocked every Bash call in the
   // session instead of only the gated ones — fail-closed is the contract for
   // the commands this gate guards, not a licence to break the whole tool.
-  const sessionId = resolveSessionId(undefined, payload);
+  const sessionId = resolveSessionId(process.env, payload);
   if (sessionId === null) {
     block(
-      'The gate could not identify this Claude session.\n\n' +
-        'CLAUDE_CODE_SESSION_ID is missing or not a plain identifier, so there is\n' +
-        'no way to tell this session\'s approval token from another session\'s. The\n' +
-        'gate will not fall back to a shared token — that sharing is the exact bug\n' +
+      'The gate could not identify this session.\n\n' +
+        'None of CLAUDE_CODE_SESSION_ID, CURSOR_CONVERSATION_ID, or the hook\n' +
+        'payload session_id yielded a plain identifier, so there is no way to\n' +
+        'tell this session\'s approval token from another session\'s. The gate\n' +
+        'will not fall back to a shared token — that sharing is the exact bug\n' +
         'this scoping removed.\n\n' +
-        'This is a malfunction, not a policy decision. Check whether Claude Code\n' +
-        'still exports CLAUDE_CODE_SESSION_ID (`env | grep CLAUDE_CODE_SESSION_ID`)\n' +
-        'and update resolveSessionId in .claude/hooks/commit-gate.cjs to match.'
+        'CLAUDE_CODE_SESSION_ID is authoritative when it is present: a malformed\n' +
+        'value is rejected and does not fall through to a Cursor source.\n' +
+        'CURSOR_CONVERSATION_ID and payload session_id are used only when the\n' +
+        'Claude variable is absent.\n\n' +
+        'This is a malfunction, not a policy decision. Check whether this process\n' +
+        'exports either env var (`env | grep -E \'CLAUDE_CODE_SESSION_ID|CURSOR_CONVERSATION_ID\'`)\n' +
+        'and whether the PreToolUse payload carries session_id, then update\n' +
+        'resolveSessionId in .claude/hooks/commit-gate.cjs to match.'
     );
   }
 
